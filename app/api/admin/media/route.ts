@@ -271,7 +271,8 @@ async function run(body: Body, actor: string, id: unknown): Promise<Response> {
         country, custom: !!order, updatedBy: order?.updatedBy ?? null, updatedAt: order?.updatedAt ?? null,
         groups: groups.map(g => ({
           key: g.key, label: g.label,
-          items: g.items.map(i => ({ slug: i.slug, name: i.name, image: i.image ?? null, fresh: !!order && !known.has(i.slug) })),
+          // 沒上傳主圖的產品：跟網站一樣用內建圖片（站內路徑，ERP 端補上網址）
+          items: g.items.map(i => ({ slug: i.slug, name: i.name, image: i.image ?? (i.noImage ? null : `/portal/products/${i.slug}.png`), fresh: !!order && !known.has(i.slug) })),
         })),
       }, { countryOptions: countryOptionsFrom(list) })
     }
