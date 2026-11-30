@@ -1,3 +1,4 @@
+// v0.2.0 | 2026-11-30 | rest() 加 upsert 選項（網站排序一次寫多國）
 // v0.1.0 | 2026-11-18 | 伺服器端用 Secret key 呼叫 Supabase REST（資料表）與 Storage REST（檔案）。不引入 supabase-js
 // 只能在伺服器端使用。Secret key 只放在 apikey 標頭（新式 sb_secret 金鑰不是 JWT，不能放 Authorization）。
 import 'server-only'
@@ -14,12 +15,14 @@ export interface RestResult<T> { ok: boolean; status: number; data: T | null; co
 /** PostgREST：path 例如 `warranty_media_files?select=*&slug=eq.abc`。呼叫端必須先驗證要放進網址的值 */
 export async function rest<T = unknown>(
   path: string,
-  opts: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown; returning?: boolean } = {},
+  opts: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown; returning?: boolean; upsert?: boolean } = {},
 ): Promise<RestResult<T>> {
   const { url, key } = env()
   const headers: Record<string, string> = { apikey: key }
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json'
-  if (opts.returning) headers.Prefer = 'return=representation'
+  // upsert：POST 遇到主鍵相同的列就改寫（PostgREST resolution=merge-duplicates）
+  const prefer = [opts.returning ? 'return=representation' : '', opts.upsert ? 'resolution=merge-duplicates' : ''].filter(Boolean)
+  if (prefer.length) headers.Prefer = prefer.join(',')
   const res = await fetch(`${url}/rest/v1/${path}`, {
     method: opts.method ?? 'GET',
     headers,

@@ -1,3 +1,4 @@
+// v0.6.0 | 2026-11-30 | 套用各國自訂順序（warranty_display_order：類別順序、產品順序）；可不產生主圖連結（ERP 總覽用）
 // v0.5.0 | 2026-11-20 | 說明書卡片主圖：專員上傳的主圖優先
 // v0.4.0 | 2026-11-19 | 每個產品都帶語言標籤；語言名稱讀資料庫
 // v0.3.0 | 2026-11-19 | 類別清單改由資料庫提供（含英文名稱，海外頁顯示英文）
@@ -11,9 +12,10 @@ import { countryLangsOf, docsForCountry } from './countries'
 import { getAllCountries } from './countryDb'
 import { getLanguages, labelMap } from './languageDb'
 import { coverUrl, publishedManuals, type PublicDoc } from './mediaDb'
+import { byOrder, getOrder } from './displayOrderDb'
 import type { ManualGroup, ManualItem } from '@/components/ManualTabs'
 
-export async function catalogFor(country: string, ui: PortalLang): Promise<ManualGroup[]> {
+export async function catalogFor(country: string, ui: PortalLang, withImages = true): Promise<ManualGroup[]> {
   const bySlug = new Map<string, PublicDoc[]>()
   for (const d of await publishedManuals()) bySlug.set(d.slug, [...(bySlug.get(d.slug) ?? []), d])
 
@@ -42,11 +44,11 @@ export async function catalogFor(country: string, ui: PortalLang): Promise<Manua
     }
     // 主圖：專員在 ERP 上傳的優先（主要語言那份優先，沒有就用同產品其他語言的）；沒有才用內建圖片，再沒有顯示 eiP 佔位
     const cp = (main.cover_path ? main : chosen.find(d => d.cover_path))?.cover_path
-    if (cp) coverJobs.push(coverUrl(cp).then(u => { if (u) { item.image = u; item.noImage = false } }))
+    if (cp && withImages) coverJobs.push(coverUrl(cp).then(u => { if (u) { item.image = u; item.noImage = false } }))
     items.push(item)
   }
 
-  await Promise.all(coverJobs)
+  const [order] = await Promise.all([getOrder(country), ...coverJobs])
 
   // 類別清單來自資料庫（專員在 ERP「類別管理」維護，依排序）；英文介面顯示英文名稱 → 其他
   const cats = await getCategories()
@@ -56,11 +58,13 @@ export async function catalogFor(country: string, ui: PortalLang): Promise<Manua
     { key: 'other', label: COPY.otherGroup[ui] },
   ]
   for (const i of items) if (!known.has(i.line)) i.line = 'other'   // 類別已被刪除／不存在 → 其他
-  return lines.map(g => ({
+  // 預設順序：類別依「類別管理」的排序、產品依程式內建清單；業務在 ERP 設過該國的順序就以那個為準（沒列到的排在後面）
+  return byOrder(lines, g => g.key, order?.catOrder).map(g => ({
     key: g.key,
     label: g.label,
-    items: items.filter(i => i.line === g.key)
-      .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
-      .map(({ line: _l, order: _o, ...rest }) => rest),
+    items: byOrder(
+      items.filter(i => i.line === g.key).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
+      i => i.slug, order?.productOrder,
+    ).map(({ line: _l, order: _o, ...rest }) => rest),
   }))
 }

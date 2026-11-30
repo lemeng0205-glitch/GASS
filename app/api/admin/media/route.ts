@@ -1,3 +1,4 @@
+// v0.8.0 | 2026-11-30 | 網站排序（order_get／order_overview／order_set／order_reset）：各國說明書的類別與產品順序
 // v0.7.0 | 2026-11-26 | 修改類操作後清除公開頁面快取（revalidateTag）
 // v0.6.0 | 2026-11-19 | 語言管理（languages_list／language_add／language_patch／language_delete）；語言清單改讀資料庫
 // v0.5.0 | 2026-11-19 | 類別管理（categories_list／category_add／category_patch／category_delete）；list 附 categoryOptions；category 必須是已存在的類別
@@ -25,6 +26,8 @@ import { allowedCodes, countryOptionsFrom, inferCountries, normalizeCountries } 
 import { addCountry, addableCountries, deleteCountry, getAllCountries, patchCountry } from '@/lib/countryDb'
 import { addLanguage, deleteLanguage, getLanguages, isKnownLang, renameLanguage } from '@/lib/languageDb'
 import { addCategory, deleteCategory, getCategories, patchCategory } from '@/lib/categoryDb'
+import { catalogFor } from '@/lib/catalog'
+import { COUNTRY_RE, cleanKeys, getAllOrders, getOrder, resetOrders, setOrders } from '@/lib/displayOrderDb'
 
 export const dynamic = 'force-dynamic'
 
@@ -57,7 +60,7 @@ export async function POST(req: Request) {
   return res
 }
 
-const READ_ONLY = new Set(['list', 'upload_url', 'download_url', 'countries_list', 'categories_list', 'languages_list'])
+const READ_ONLY = new Set(['list', 'upload_url', 'download_url', 'countries_list', 'categories_list', 'languages_list', 'order_get', 'order_overview'])
 
 async function run(body: Body, actor: string, id: unknown): Promise<Response> {
   switch (body.op) {
@@ -255,6 +258,56 @@ async function run(body: Body, actor: string, id: unknown): Promise<Response> {
     case 'language_delete': {
       const r = await deleteLanguage(str(body.code, 16))
       return r.error ? fail(r.error, r.status) : ok(null)
+    }
+
+    // ---- 網站排序：各國說明書的類別順序與產品順序（warranty_display_order） ----
+    case 'order_get': {
+      const country = str(body.country, 8)
+      const list = await getAllCountries()
+      if (!allowedCodes(list, true).has(country)) return fail('國家不正確')
+      const [groups, order] = await Promise.all([catalogFor(country, 'zh'), getOrder(country)])
+      const known = new Set(order?.productOrder ?? [])
+      return ok({
+        country, custom: !!order, updatedBy: order?.updatedBy ?? null, updatedAt: order?.updatedAt ?? null,
+        groups: groups.map(g => ({
+          key: g.key, label: g.label,
+          items: g.items.map(i => ({ slug: i.slug, name: i.name, image: i.image ?? null, fresh: !!order && !known.has(i.slug) })),
+        })),
+      }, { countryOptions: countryOptionsFrom(list) })
+    }
+    case 'order_overview': {
+      const list = await getAllCountries()
+      const options = countryOptionsFrom(list)
+      const orders = await getAllOrders()
+      const rows = await Promise.all(options.map(async o => {
+        const groups = await catalogFor(o.code, 'zh', false)
+        const order = orders.get(o.code)
+        const known = new Set(order?.productOrder ?? [])
+        const shown = groups.filter(g => g.items.length)
+        return {
+          code: o.code, name: o.name.zh, custom: !!order,
+          cats: shown.map(g => g.key),
+          products: shown.flatMap(g => g.items.map(i => ({ slug: i.slug, name: i.name, cat: g.key }))),
+          fresh: order ? shown.flatMap(g => g.items).filter(i => !known.has(i.slug)).length : 0,
+        }
+      }))
+      return ok(rows, { categoryOptions: await getCategories() })
+    }
+    case 'order_set': {
+      const allowed = allowedCodes(await getAllCountries(), true)
+      const countries = cleanKeys(body.countries, 50)
+      if (!countries || !countries.length || !countries.every(c => COUNTRY_RE.test(c) && allowed.has(c))) return fail('國家不正確')
+      const catOrder = cleanKeys(body.cat_order, 50), productOrder = cleanKeys(body.product_order, 500)
+      if (!catOrder || !productOrder) return fail('排序資料格式錯誤')
+      const r = await setOrders(countries, catOrder, productOrder, actor)
+      return r.error ? fail(r.error, r.status) : ok({ countries })
+    }
+    case 'order_reset': {
+      const allowed = allowedCodes(await getAllCountries(), true)
+      const countries = cleanKeys(body.countries, 50)
+      if (!countries || !countries.length || !countries.every(c => COUNTRY_RE.test(c) && allowed.has(c))) return fail('國家不正確')
+      const r = await resetOrders(countries)
+      return r.error ? fail(r.error, r.status) : ok({ countries })
     }
 
     default:
