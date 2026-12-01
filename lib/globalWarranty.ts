@@ -1,4 +1,3 @@
-// v0.5.0 | 2026-12-01 | 客人資料改存 ERP：登錄、諮詢、查詢都透過 ERP 專用窗口（lib/erpIntake.ts），本站資料庫不再存客人資料；全站每小時上限改由 ERP 擋
 // v0.4.0 | 2026-12-01 | 第三輪調整：登錄不收任何日期（不寫 received_date／warranty_until）；查詢回產品＋登錄日期；客服通知信顯示登錄日期
 // v0.3.0 | 2026-12-01 | 第二輪調整：登錄改「收到產品日」＋保固到期日、不再產生編號給客人也不寄信、重複登錄回既有那筆；
 //                       新增查詢保固（Email＋訂單編號）；諮詢維修加必填的購買通路與訂單編號、拿掉登錄編號；
@@ -7,7 +6,7 @@
 // v0.1.0 | 2026-11-25 | 全球保固頁（海外）：欄位驗證、防濫用、寫入 warranty_registrations／warranty_claims、寄信
 // 只能在伺服器端使用。依《全球保固頁_規格》與《第二輪調整說明》。
 import 'server-only'
-import { intake } from './erpIntake'
+import { rest } from './supabaseRest'
 import { GW_CHANNELS, GW_COUNTRIES } from './globalWarrantyLists'
 import { sendWarrantyMail, warrantyMailIdentity } from './warrantyMail'
 import { buildClaimReceivedEmail, buildClaimStaffNotifyEmail } from './warrantyEmailTemplates'
@@ -105,11 +104,20 @@ export function tooManyFromIp(bucket: string, ip: string, limit: number, windowM
   if (hits.size > 5000) for (const [k, l] of hits) if (!l.some(t => now - t < 3_600_000)) hits.delete(k)
   return over
 }
-// 第二道：全站每小時上限 → 由 ERP 窗口檢查（超過回 429，這裡丟 IntakeError('rate')）
+// 第二道：全站每小時上限（查資料庫最近一小時的筆數，跨實例有效）
+export async function tooManyGlobal(table: 'warranty_registrations' | 'warranty_claims', limit: number): Promise<boolean> {
+  const since = new Date(Date.now() - 3_600_000).toISOString()
+  const r = await rest<unknown[]>(`${table}?select=id&created_at=gte.${encodeURIComponent(since)}&limit=${limit}`)
+  return !r.ok || (r.data?.length ?? 0) >= limit   // 查不到時保守視為超過
+}
 
 export const clientIp = (h: Headers) => (h.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'unknown'
 
 // ---------- 查詢（查詢保固、諮詢維修對應登錄、重複登錄共用） ----------
+// PostgREST in.(...)：每個值用雙引號包起來（內部的 \ 與 " 跳脫），再整段 URL 編碼；訂單編號可能含逗號、括號
+const inList = (vals: string[]) => encodeURIComponent(`(${vals.map(v => `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`).join(',')})`)
+// 只查海外表單的登錄；台灣資料不在範圍內
+const OVERSEAS = 'region=eq.intl&source=eq.overseas-web'
 
 interface RegRow { id: string; product: string; channel: string; created_at: string }
 /** 登錄日期（台灣時間的日期，YYYY-MM-DD） */
@@ -118,7 +126,12 @@ const regDate = (iso: string) => new Date(new Date(iso).getTime() + 8 * 3_600_00
 /** Email＋訂單編號都相符的海外登錄（新到舊，最多 limit 筆）。不論 Email 是否存在都只發一次同樣的查詢 */
 async function findRegistrations(email: string, orderNos: string[], limit: number, product?: string): Promise<RegRow[]> {
   if (!orderNos.length) return []
-  return intake<RegRow[]>('find', { email, order_nos: orderNos, product: product ?? '', limit })
+  const p = product ? `&product=eq.${encodeURIComponent(product)}` : ''
+  const r = await rest<RegRow[]>(
+    `warranty_registrations?select=id,product,channel,created_at&${OVERSEAS}` +
+    `&email=eq.${encodeURIComponent(email)}&order_no=in.${inList(orderNos)}${p}&order=created_at.desc&limit=${limit}`)
+  if (!r.ok) throw new Error(`lookup failed: ${r.status}`)
+  return r.data ?? []
 }
 
 export interface LookupItem { product: string; channel: string; registeredOn: string }
@@ -135,10 +148,15 @@ export async function createRegistration(v: RegistrationInput): Promise<{ ok: tr
   const dup = await findRegistrations(v.email, orderNoCandidates(v.orderNo), 1, v.product)
   if (dup[0]) return { ok: true }
 
-  await intake('reg_create', {
-    name: v.name, email: v.email, country: v.country, product: v.product, channel: v.channel,
-    order_no: v.orderNo, serial_no: v.serialNo ?? '',
+  const r = await rest('warranty_registrations', {
+    method: 'POST',
+    body: {
+      name: v.name, email: v.email, country: v.country, product: v.product, channel: v.channel,
+      order_no: v.orderNo, serial_no: v.serialNo,
+      consent_at: new Date().toISOString(), source: 'overseas-web', region: 'intl',
+    },
   })
+  if (!r.ok) throw new Error(`insert registration failed: ${r.status}`)
   return { ok: true }
 }
 
@@ -147,11 +165,16 @@ export async function createClaim(v: ClaimInput): Promise<{ ok: true; claimNo: s
   let reg: RegRow | null = null
   try { reg = (await findRegistrations(v.email, orderNoCandidates(v.orderNo), 1))[0] ?? null } catch { reg = null }
 
-  const row = await intake<{ id: string; claim_no: string }>('claim_create', {
-    registration_id: reg?.id ?? '', name: v.name, email: v.email, country: v.country,
-    product: v.product, channel: v.channel, order_no: v.orderNo, description: v.description,
-    serial_no: v.serialNo ?? '', phone: v.phone ?? '',
+  const r = await rest<Array<{ id: string; claim_no: string }>>('warranty_claims?select=id,claim_no', {
+    method: 'POST', returning: true,
+    body: {
+      registration_id: reg?.id ?? null, contact_name: v.name, contact_email: v.email, country: v.country,
+      product: v.product, channel: v.channel, order_no: v.orderNo, description: v.description,
+      serial_no: v.serialNo, phone: v.phone,
+    },
   })
+  const row = r.data?.[0]
+  if (!r.ok || !row) throw new Error(`insert claim failed: ${r.status}`)
 
   const id = warrantyMailIdentity()
   // 1. 通知客服（收件人固定是客服信箱，Reply-To = 顧客）

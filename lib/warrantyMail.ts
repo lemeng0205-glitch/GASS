@@ -1,4 +1,3 @@
-// v0.4.0 | 2026-12-01 | 寄信紀錄改寫到 ERP（gw_mail_log，經 ERP 專用窗口）
 // v0.3.1 | 2026-11-26 | 帳號、密碼、寄件地址去掉前後空白（避免 Vercel 貼上多帶空白造成登入失敗）
 // v0.3.0 | 2026-11-25 | 放進專案：Mailcloud 連線放在這裡（本站沒有既有的 mailTransport）；寄信紀錄用 lib/supabaseRest 的 rest() 寫入
 // v0.2.0 | 2026-11-25 | （業務草稿）新增 kind claim_staff_notify 與 replyTo 參數
@@ -12,7 +11,7 @@
 //   WARRANTY_MAIL_FROM（建議）、WARRANTY_MAIL_FROM_NAME（選填）、WARRANTY_MAIL_ARCHIVE_BCC（選填）
 import 'server-only'
 import nodemailer from 'nodemailer'
-import { intake } from './erpIntake'
+import { rest } from './supabaseRest'
 import type { BuiltEmail } from './warrantyEmailTemplates'
 
 export type WarrantyMailKind = 'registration_confirm' | 'claim_received' | 'claim_update' | 'claim_staff_notify'
@@ -81,10 +80,14 @@ export async function sendWarrantyMail(opts: {
   }
 
   try {
-    await intake('mail_log', {
-      registration_id: opts.registrationId ?? '', claim_id: opts.claimId ?? '',
-      kind: opts.kind, ok, error: error ?? '', message_id: messageId ?? '',
+    const r = await rest('warranty_mail_log', {
+      method: 'POST',
+      body: {
+        registration_id: opts.registrationId ?? null, claim_id: opts.claimId ?? null,
+        kind: opts.kind, ok, error: error ?? null, message_id: messageId,
+      },
     })
+    if (!r.ok) console.error('warranty_mail_log insert failed:', r.status, r.code ?? '')
   } catch (e) {
     console.error('warranty_mail_log insert failed:', maskEmail(String((e as Error)?.message ?? e)))
   }
