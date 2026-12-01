@@ -1,3 +1,4 @@
+// v0.6.1 | 2026-12-01 | 主圖改用固定網址 /m/<slug>/c/<id>（簽名連結 1 小時過期，頁面快取較久會破圖）
 // v0.6.0 | 2026-11-30 | 套用各國自訂順序（warranty_display_order：類別順序、產品順序）；可不產生主圖連結（ERP 總覽用）
 // v0.5.0 | 2026-11-20 | 說明書卡片主圖：專員上傳的主圖優先
 // v0.4.0 | 2026-11-19 | 每個產品都帶語言標籤；語言名稱讀資料庫
@@ -24,7 +25,6 @@ export async function catalogFor(country: string, ui: PortalLang, withImages = t
   const pref = countryLangsOf(country, await getAllCountries())
   const rank = (l: string) => { const i = pref.indexOf(l); return i < 0 ? 99 : i }
   const items: Array<ManualItem & { line: string; order: number }> = []
-  const coverJobs: Array<Promise<void>> = []
 
   for (const [slug, docs] of bySlug) {
     const chosen = docsForCountry(docs, country)
@@ -43,12 +43,12 @@ export async function catalogFor(country: string, ui: PortalLang, withImages = t
       order: meta ? PRODUCTS.indexOf(meta) : 10_000,
     }
     // 主圖：專員在 ERP 上傳的優先（主要語言那份優先，沒有就用同產品其他語言的）；沒有才用內建圖片，再沒有顯示 eiP 佔位
-    const cp = (main.cover_path ? main : chosen.find(d => d.cover_path))?.cover_path
-    if (cp && withImages) coverJobs.push(coverUrl(cp).then(u => { if (u) { item.image = u; item.noImage = false } }))
+    const cd = main.cover_path ? main : chosen.find(d => d.cover_path)
+    if (cd?.cover_path && withImages) { item.image = coverUrl(cd.slug, cd.id, cd.cover_path); item.noImage = false }
     items.push(item)
   }
 
-  const [order] = await Promise.all([getOrder(country), ...coverJobs])
+  const order = await getOrder(country)
 
   // 類別清單來自資料庫（專員在 ERP「類別管理」維護，依排序）；英文介面顯示英文名稱 → 其他
   const cats = await getCategories()

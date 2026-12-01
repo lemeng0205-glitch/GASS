@@ -1,3 +1,4 @@
+// v0.3.0 | 2026-12-01 | 主圖改用固定網址 /m/<slug>/c/<id>（簽名連結會過期，頁面快取後破圖）
 // v0.2.0 | 2026-11-26 | 電子模板預覽圖的簽名連結改為同時取得（原本逐張等待）
 // v0.1.0 | 2026-11-18 | 媒體庫資料存取（warranty_media_files / warranty_media_versions + bucket warranty-media）
 // 只能在伺服器端使用。所有放進網址的值（id、slug）都先驗證格式，不拼接使用者原文。
@@ -206,8 +207,21 @@ export async function publishedFile(slug: string, id: string): Promise<{ id: str
   return m?.current_version_id ? { id: m.id, current_version_id: m.current_version_id } : null
 }
 
-/** 主圖的簽名連結（bucket 是私有的，1 小時有效） */
-export const coverUrl = (path: string) => storageSignedUrl(MEDIA_BUCKET, path, 3600)
+/** 主圖的公開網址（固定不變）。頁面會被快取很久，不能直接放 1 小時就過期的簽名連結（會破圖），
+ *  改放 /m/<slug>/c/<id>，每次請求由伺服器重新簽名再轉址。?v= 讓換圖後瀏覽器不會拿到舊圖 */
+export function coverUrl(slug: string, id: string, path: string): string {
+  let h = 0
+  for (let i = 0; i < path.length; i++) h = (h * 31 + path.charCodeAt(i)) | 0
+  return `/m/${encodeURIComponent(slug)}/c/${id}?v=${(h >>> 0).toString(36)}`
+}
+
+/** 已上架文件的主圖路徑（給 /m/<slug>/c/<id> 用）。下架、沒主圖一律 null */
+export async function publishedCoverPath(slug: string, id: string): Promise<string | null> {
+  if (!isSlug(slug) || !isUuid(id)) return null
+  const r = await rest<Array<{ cover_path: string | null }>>(
+    `${FILES}?select=cover_path&id=eq.${id}&slug=eq.${slug}&is_published=eq.true`)
+  return r.data?.[0]?.cover_path || null
+}
 
 /** 所有「已上架、類型為電子模板、勾選顯示、有目前版本」的文件，附目前版本的檔名與大小（給國家頁的模板清單） */
 export interface PublicTemplate extends PublicDoc { file_name: string; size_bytes: number; cover_url: string | null }
@@ -222,11 +236,11 @@ export async function publishedTemplates(): Promise<PublicTemplate[]> {
   const v = await rest<Array<{ id: string; file_name: string; size_bytes: number }>>(
     `${VERS}?select=id,file_name,size_bytes&id=in.(${ids.join(',')})`)
   const by = new Map((v.data ?? []).map(x => [x.id, x]))
-  // 預覽圖：1 小時有效的簽名連結（bucket 是私有的）；同時向 Storage 要，不再一張一張等
+  // 預覽圖：固定網址，實際檔案由 /m/<slug>/c/<id> 每次重新簽名
   const out = await Promise.all(docs.map(async (d): Promise<PublicTemplate | null> => {
     const ver = by.get(d.current_version_id)
     if (!ver) return null
-    const cover_url = d.cover_path ? await storageSignedUrl(MEDIA_BUCKET, d.cover_path, 3600) : null
+    const cover_url = d.cover_path ? coverUrl(d.slug, d.id, d.cover_path) : null
     const { cover_path: _c, ...rest0 } = d
     return { ...rest0, current_version_id: d.current_version_id, file_name: ver.file_name, size_bytes: Number(ver.size_bytes) || 0, cover_url }
   }))
