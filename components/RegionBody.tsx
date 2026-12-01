@@ -18,7 +18,7 @@ export default function RegionBody(props: {
   lang: PortalLang; links: QuickLink[]; groups: ManualGroup[]; templates: TemplateItem[]
   manualsTitle: string; templatesTitle: string; openLabel: string; downloadLabel: string
   /** 有傳就在頁面內顯示保固表單（海外各國頁） */
-  warranty?: { products: { category: string; name: string }[]; supportEmail?: string }
+  warranty?: { products: { category: string; name: string }[]; byCountry?: Record<string, { category: string; name: string }[]>; country?: string; supportEmail?: string }
 }) {
   const { lang, links, groups, templates } = props
   const [tab, setTab] = useState<Tab>('manuals')
@@ -64,7 +64,8 @@ export default function RegionBody(props: {
       {props.warranty && (
         <section id="warranty" hidden={tab !== 'warranty'} className="mt-10 scroll-mt-24">
           <h2 className="sr-only">Warranty &amp; Support</h2>
-          <WarrantyPanel products={props.warranty.products} supportEmail={props.warranty.supportEmail} mode={wMode} onMode={setWMode} />
+          <WarrantyPanel products={props.warranty.products} byCountry={props.warranty.byCountry} defaultCountry={props.warranty.country}
+            supportEmail={props.warranty.supportEmail} mode={wMode} onMode={setWMode} />
         </section>
       )}
     </>

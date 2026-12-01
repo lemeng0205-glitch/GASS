@@ -9,7 +9,7 @@ import { COPY, US_LINKS, type L10n } from '@/lib/portalConfig'
 import { INTL, countryName, isCountryPage, type Country } from '@/lib/countries'
 import { cachedCatalog, cachedCountries, cachedTemplates } from '@/lib/publicCache'
 import { getLang } from '@/lib/serverLang'
-import { getOnSaleProducts } from '@/lib/globalWarrantyProducts'
+import { getFormProducts } from '@/lib/globalWarrantyProducts'
 
 type Props = { params: Promise<{ code: string }> }
 
@@ -30,7 +30,7 @@ export default async function Page({ params }: Props) {
   const list = await cachedCountries()
   if (!isCountryPage(code, list)) notFound()
   const lang = await getLang()
-  const [groups, templates, products] = await Promise.all([cachedCatalog(code, lang), cachedTemplates(code), getOnSaleProducts()])
-  const warranty = { products, supportEmail: process.env.WARRANTY_SUPPORT_EMAIL?.trim() || undefined }
+  const [groups, templates, products] = await Promise.all([cachedCatalog(code, lang), cachedTemplates(code), getFormProducts()])
+  const warranty = { products: products.all, byCountry: products.byCountry, country: code, supportEmail: process.env.WARRANTY_SUPPORT_EMAIL?.trim() || undefined }
   return <RegionPage lang={lang} path={`/country/${code}`} title={titleFor(code, list)} sub={COPY.usSub} links={US_LINKS} groups={groups} templates={templates} warranty={warranty} />
 }

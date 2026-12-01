@@ -16,7 +16,7 @@ import type { TemplateItem } from '@/lib/templates'
 
 export default function RegionPage(props: {
   lang: PortalLang; path: string; title: L10n; sub: L10n; links: QuickLink[]; groups: ManualGroup[]; templates?: TemplateItem[]
-  warranty?: { products: { category: string; name: string }[]; supportEmail?: string }
+  warranty?: { products: { category: string; name: string }[]; byCountry?: Record<string, { category: string; name: string }[]>; country?: string; supportEmail?: string }
 }) {
   const { lang, path, title, sub, groups } = props
   const templates = props.templates ?? []

@@ -1,4 +1,5 @@
 'use client'
+// v0.5.0 | 2026-12-01 | 產品選單依所選國家列出、順序跟該國網站排序（byCountry）；嵌入國家頁時國家先帶好（defaultCountry）
 // v0.4.0 | 2026-12-01 | 第二輪調整：
 //   - 登錄：購買日期 → 收到產品日；完成畫面不顯示編號，改顯示保固到期日＋「Check my warranty」「Contact support」
 //   - 新增查詢保固（lookup）：Email＋訂單編號，結果卡片（產品／收到日／到期日／Active・Expired）
@@ -97,15 +98,31 @@ function savePrefill(p: Record<string, string | undefined>) {
 
 interface LookupItem { product: string; channel: string; receivedDate: string; warrantyUntil: string; active: boolean }
 
-export default function GlobalForm({ mode, products, onSwitch }: {
-  mode: Mode; products: { category: string; name: string }[]
+type GwProduct = { category: string; name: string }
+
+export default function GlobalForm({ mode, products, byCountry, defaultCountry, onSwitch }: {
+  mode: Mode; products: GwProduct[]
+  /** 各國可選的產品（順序已排好）；沒給或該國沒有就用 products */
+  byCountry?: Record<string, GwProduct[]>
+  /** 預先選好的國家（嵌入在國家頁時） */
+  defaultCountry?: string
   /** 嵌入在各國服務頁時傳入：完成畫面的按鈕改成切換到另一個表單（不換頁） */
   onSwitch?: (to: Mode) => void
 }) {
   const conf = CONF[mode]
+  const [values, setValues] = useState<Record<string, string>>(() => {
+    const v: Record<string, string> = Object.fromEntries(FIELDS[mode].map(f => [f.name, '']))
+    if ('country' in v && defaultCountry && GW_COUNTRIES.some(c => c.code === defaultCountry)) v.country = defaultCountry
+    return v
+  })
+  // 產品選單：所選國家的清單；帶入的產品不在清單裡時也保留（從查詢結果帶入時）
+  const productList = useMemo(() => {
+    const list = (values.country && byCountry?.[values.country]?.length ? byCountry[values.country] : products)
+    const cur = values.product && !list.some(p => p.name === values.product) ? products.find(p => p.name === values.product) : undefined
+    return cur ? [...list, cur] : list
+  }, [values.country, values.product, byCountry, products])
   const fields = useMemo(() => FIELDS[mode].map(f => (f.name === 'product'
-    ? { ...f, options: products.map(p => ({ value: p.name, label: p.name, group: p.category })) } : f)), [mode, products])
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fields.map(f => [f.name, ''])))
+    ? { ...f, options: productList.map(p => ({ value: p.name, label: p.name, group: p.category })) } : f)), [mode, productList])
   const [consent, setConsent] = useState(false)
   const [bad, setBad] = useState<Map<string, string>>(new Map())   // 欄位 → 錯誤文字
   const [tried, setTried] = useState(false)                         // 按過送出才顯示最上方的提示
@@ -139,6 +156,11 @@ export default function GlobalForm({ mode, products, onSwitch }: {
 
   const set = (name: string, v: string) => {
     const next = { ...values, [name]: v }
+    // 換國家：原本選的產品不在新國家的清單裡就清掉（登錄要選該國有的產品）
+    if (name === 'country' && mode === 'register' && next.product) {
+      const list = v && byCountry?.[v]?.length ? byCountry[v] : products
+      if (!list.some(p => p.name === next.product)) next.product = ''
+    }
     setValues(next)
     if (found) setFound(null)
     // 已經標紅的欄位：改對就立刻消失；換通路時重新檢查訂單編號

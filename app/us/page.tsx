@@ -8,11 +8,11 @@ import RegionPage from '@/components/RegionPage'
 import { COPY, US_LINKS } from '@/lib/portalConfig'
 import { cachedCatalog } from '@/lib/publicCache'
 import { getLang } from '@/lib/serverLang'
-import { getOnSaleProducts } from '@/lib/globalWarrantyProducts'
+import { getFormProducts } from '@/lib/globalWarrantyProducts'
 
 export default async function Page() {
   const lang = await getLang()
-  const [groups, products] = await Promise.all([cachedCatalog('us', lang), getOnSaleProducts()])
-  const warranty = { products, supportEmail: process.env.WARRANTY_SUPPORT_EMAIL?.trim() || undefined }
+  const [groups, products] = await Promise.all([cachedCatalog('us', lang), getFormProducts()])
+  const warranty = { products: products.all, byCountry: products.byCountry, country: 'us', supportEmail: process.env.WARRANTY_SUPPORT_EMAIL?.trim() || undefined }
   return <RegionPage lang={lang} path="/us" title={COPY.usTitle} sub={COPY.usSub} links={US_LINKS} groups={groups} warranty={warranty} />
 }

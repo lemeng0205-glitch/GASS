@@ -12,6 +12,7 @@ export async function POST(req: Request) {
   if (typeof body === 'object' && body !== null && (body as { website?: unknown }).website) {
     return NextResponse.json({ ok: true, claimNo: fakeClaimNo() })
   }
+  // 諮詢維修：任何販售中的產品都收（從查詢結果帶入的產品可能不在該國清單，不能因此聯繫不到客服）
   const products = new Set((await getOnSaleProducts()).map(p => p.name))
   const input = parseClaim(body, products)
   if (!input.ok) return NextResponse.json({ ok: false, errors: input.errors }, { status: 400 })

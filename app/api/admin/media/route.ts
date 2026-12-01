@@ -1,3 +1,4 @@
+// v0.9.0 | 2026-12-01 | 產品總覽（product_list／product_save）：產品（保固表單）＋它的說明書（manual_slugs）＋FAQ＋開放登錄，一次設定
 // v0.8.0 | 2026-11-30 | 網站排序（order_get／order_overview／order_set／order_reset）：各國說明書的類別與產品順序
 // v0.7.0 | 2026-11-26 | 修改類操作後清除公開頁面快取（revalidateTag）
 // v0.6.0 | 2026-11-19 | 語言管理（languages_list／language_add／language_patch／language_delete）；語言清單改讀資料庫
@@ -18,7 +19,7 @@ import {
   isMediaKind, isMediaScope, isUuid, normalizeSlug, type MediaKind, type MediaScope,
 } from '@/lib/mediaConfig'
 import {
-  addVersion, createFile, deleteFile, downloadUrl, listAll, patchFile, restoreVersion, setCover, uploadUrl, validateUpload,
+  addVersion, coverUrl, createFile, deleteFile, downloadUrl, listAll, patchFile, restoreVersion, setCover, uploadUrl, validateUpload,
   type UploadedFileInfo,
 } from '@/lib/mediaDb'
 import { rest } from '@/lib/supabaseRest'
@@ -28,6 +29,9 @@ import { addLanguage, deleteLanguage, getLanguages, isKnownLang, renameLanguage 
 import { addCategory, deleteCategory, getCategories, patchCategory } from '@/lib/categoryDb'
 import { catalogFor } from '@/lib/catalog'
 import { COUNTRY_RE, cleanKeys, getAllOrders, getOrder, resetOrders, setOrders } from '@/lib/displayOrderDb'
+import { GW_PRODUCTS_TAG } from '@/lib/globalWarrantyProducts'
+import { getFaqLinks, safeFaqUrl, setFaqLink } from '@/lib/faqDb'
+import { isSlug } from '@/lib/mediaConfig'
 
 export const dynamic = 'force-dynamic'
 
@@ -56,11 +60,13 @@ export async function POST(req: Request) {
 
   const res = await run(body, actor, id)
   // 有修改資料的操作：清除公開頁面的快取，專員改完馬上看得到
-  if (!READ_ONLY.has(String(body.op))) revalidateTag(PORTAL_TAG)
+  if (!READ_ONLY.has(String(body.op))) { revalidateTag(PORTAL_TAG); revalidateTag(GW_PRODUCTS_TAG) }
   return res
 }
 
-const READ_ONLY = new Set(['list', 'upload_url', 'download_url', 'countries_list', 'categories_list', 'languages_list', 'order_get', 'order_overview'])
+const READ_ONLY = new Set(['list', 'upload_url', 'download_url', 'countries_list', 'categories_list', 'languages_list', 'order_get', 'order_overview', 'product_list'])
+
+interface ProductRow { id: string; name: string; category: string; on_sale: boolean; sort: number; manual_slugs?: string[] | null }
 
 async function run(body: Body, actor: string, id: unknown): Promise<Response> {
   switch (body.op) {
@@ -261,6 +267,70 @@ async function run(body: Body, actor: string, id: unknown): Promise<Response> {
     }
 
     // ---- 網站排序：各國說明書的類別順序與產品順序（warranty_display_order） ----
+    // ---- 產品總覽：產品（保固表單的產品）＋它連到的說明書（可多個連結編號）＋FAQ ----
+    case 'product_list': {
+      let r = await rest<ProductRow[]>('warranty_products?select=id,name,category,on_sale,sort,manual_slugs&order=sort.asc,name.asc')
+      const hasSlugs = r.ok
+      if (!r.ok) r = await rest<ProductRow[]>('warranty_products?select=id,name,category,on_sale,sort&order=sort.asc,name.asc')
+      if (!r.ok) return fail('讀取產品失敗', 502)
+      const [items, faqs] = await Promise.all([listAll(), getFaqLinks()])
+      if (!items) return fail('讀取說明書失敗', 502)
+      // 海外說明書，依連結編號分組（一個編號可能有多個語言）
+      const bySlug = new Map<string, { slug: string; title: string; image: string | null; faq_url: string; docs: Array<{ id: string; lang: string; title: string; countries: string[]; listed: boolean; is_published: boolean; has_cover: boolean; category: string | null }> }>()
+      for (const m of items) {
+        if (m.kind !== 'manual' || (m.scope ?? 'global') !== 'global') continue
+        const g = bySlug.get(m.slug) ?? { slug: m.slug, title: m.title, image: null, faq_url: faqs.get(m.slug)?.faqUrl ?? '', docs: [] }
+        g.docs.push({ id: m.id, lang: m.lang, title: m.title, countries: m.countries?.length ? m.countries : inferCountries(m.lang),
+          listed: m.listed !== false, is_published: m.is_published, has_cover: !!m.cover_path, category: m.category ?? null })
+        if (!g.image && m.cover_path) g.image = coverUrl(m.slug, m.id, m.cover_path)
+        if (m.lang === 'en') g.title = m.title
+        bySlug.set(m.slug, g)
+      }
+      return ok({
+        hasSlugs,
+        products: (r.data ?? []).map(p => ({ ...p, manual_slugs: p.manual_slugs ?? [] })),
+        manuals: [...bySlug.values()].sort((a, b) => a.slug.localeCompare(b.slug)),
+      }, { countryOptions: countryOptionsFrom(await getAllCountries()), languageOptions: await getLanguages(), categoryOptions: await getCategories() })
+    }
+    case 'product_save': {
+      const pid = str(body.id, 36)
+      if (pid && !isUuid(pid)) return fail('找不到這個產品', 404)
+      const name = str(body.name, 120), category = str(body.category, 40)
+      if (!name || !category) return fail('請填產品名稱與分類')
+      if (typeof body.on_sale !== 'boolean') return fail('資料格式錯誤')
+      const slugs = Array.isArray(body.manual_slugs) ? [...new Set(body.manual_slugs.map(x => str(x, 64).toLowerCase()))] : null
+      if (!slugs || slugs.length > 50 || !slugs.every(isSlug)) return fail('說明書連結編號格式不正確')
+      let faq: string | null = null
+      if (body.faq_url !== undefined) {
+        faq = str(body.faq_url, 600)
+        if (faq && !safeFaqUrl(faq)) return fail('FAQ 網址要以 https:// 開頭、不能有空白，最長 500 字')
+      }
+      // 同一份說明書只能屬於一個產品
+      const all = await rest<ProductRow[]>('warranty_products?select=id,name,sort,manual_slugs')
+      if (!all.ok) return fail('產品表還沒加說明書欄位（請先執行 019_product_manuals.sql）', 502)
+      const taken = (all.data ?? []).find(p => p.id !== pid && (p.manual_slugs ?? []).some(x => slugs.includes(x)))
+      if (taken) return fail(`說明書「${(taken.manual_slugs ?? []).find(x => slugs.includes(x))}」已經屬於「${taken.name}」`, 409)
+      const row = { name, category, on_sale: body.on_sale, manual_slugs: slugs, updated_at: new Date().toISOString() }
+      let saved: ProductRow | undefined
+      if (pid) {
+        const u = await rest<ProductRow[]>(`warranty_products?id=eq.${pid}`, { method: 'PATCH', returning: true, body: row })
+        if (!u.ok) return fail(u.code === '23505' ? '已經有同名的產品' : '儲存失敗', u.code === '23505' ? 409 : 502)
+        saved = u.data?.[0]
+        if (!saved) return fail('找不到這個產品', 404)
+      } else {
+        const max = Math.max(0, ...(all.data ?? []).map(p => Number(p.sort) || 0))
+        const c = await rest<ProductRow[]>('warranty_products', { method: 'POST', returning: true, body: { ...row, sort: max + 10 } })
+        if (!c.ok) return fail(c.code === '23505' ? '已經有同名的產品' : '新增失敗', c.code === '23505' ? 409 : 502)
+        saved = c.data?.[0]
+      }
+      // FAQ：產品的每一份說明書都設成同一個網址（空白＝清掉）
+      if (faq !== null) for (const sl of slugs) {
+        const f = await setFaqLink(sl, faq, actor)
+        if (f.error) return fail(`產品已儲存，但 FAQ 設定失敗：${f.error}`, f.status ?? 502)
+      }
+      return ok(saved ?? null)
+    }
+
     case 'order_get': {
       const country = str(body.country, 8)
       const list = await getAllCountries()
