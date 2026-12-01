@@ -1,7 +1,8 @@
+// v0.1.1 | 2026-12-01 | 主圖改為本站固定網址（/m/<slug>/c/<id>，不會過期），補成完整網址；FAQ 網址一併回傳
 // v0.1.0 | 2026-11-23 | 對外公開的唯讀 API：全球服務中心的國家、語言、類別、說明書清單、電子模板（給「海外保固頁面」等外部頁面嵌入）
 // 只讀、不含任何個資、不碰保固登錄資料表、沒有寫入。回傳的欄位全部逐一挑選（不直接吐資料庫列）。
 // 與網站頁面共用同一批函式（catalogFor／templatesFor），所以「已上架、勾選顯示、依國家」的過濾規則完全一致。
-// 圖片網址是 1 小時有效的簽名連結 → 本 API 的快取時間遠小於 1 小時；呼叫端不要長期儲存圖片網址，每次重抓。
+// 圖片網址是本站固定網址（每次開啟時由伺服器轉到短效簽名連結）。
 import { NextResponse } from 'next/server'
 import { countryName, isCountryPage, countryLangsOf, TW, INTL } from '@/lib/countries'
 import { getCountries } from '@/lib/countryDb'
@@ -73,12 +74,13 @@ export async function GET(req: Request) {
             slug: p.slug,
             name: p.name,
             url: abs(p.url),                                // 說明書頁（請用新分頁開啟）
-            image: p.image ?? (p.noImage ? null : abs(`/portal/products/${p.slug}.png`)),
+            image: p.image ? abs(p.image) : (p.noImage ? null : abs(`/portal/products/${p.slug}.png`)),
+            faq_url: p.faq ?? null,
             languages: (p.alts ?? []).map(a => ({ label: a.label, url: abs(a.url) })),
           })),
         })),
         templates: templates.map(t => ({
-          title: t.title, format: t.ext, size_bytes: t.size, download_url: abs(t.url), preview_image: t.cover,
+          title: t.title, format: t.ext, size_bytes: t.size, download_url: abs(t.url), preview_image: t.cover ? abs(t.cover) : null,
         })),
       }
     }

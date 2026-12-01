@@ -1,3 +1,4 @@
+/* v0.4.0 | 2026-12-01 | 第二輪調整：必填星號、錯誤總覽、FAQ 提示列、查詢結果卡片、入口三張卡片 */
 /* v0.3.0 | 2026-11-26 | 新增嵌入各國服務頁用的樣式（.wty-embed、.seg 分頁切換） */
 /* v0.1.0 | 2026-11-25 | 全球保固頁（海外）樣式：移植自業務畫面參考 warranty.css，全部限定在 .wty 底下，不影響其他頁 */
 .wty{--link:#6b5f4b;--error:#a23b31;--error-bg:#f8e9e6;--ok:#4f6b55;position:relative;isolation:isolate}
@@ -137,3 +138,35 @@
 .wty .seg button[aria-selected=true]{background:var(--ink);color:var(--accent-ink)}
 .wty-embed .lead{text-align:center;margin:0 0 18px}
 .wty-embed .helper{margin-top:22px}
+
+/* v0.4.0：必填標示與錯誤總覽 */
+.wty .req{color:var(--error);font-weight:600}
+.wty .reqnote{margin:0 0 14px;font-size:.85rem;color:var(--soft)}
+.wty .banner.summary p{margin:0 0 6px;font-weight:600}
+.wty .banner.summary ul{margin:0;padding-left:1.2em}
+.wty .banner.summary a{color:var(--error);text-decoration:underline}
+.wty .faqline{margin:0 0 14px;padding:10px 12px;border-radius:10px;background:rgba(140,127,104,.1);font-size:.92rem;line-height:1.6}
+.wty .faqline a,.wty .textlink{color:var(--link);font-weight:600;text-decoration:none;background:none;border:0;padding:0;font:inherit;font-weight:600;cursor:pointer}
+.wty .faqline a:hover,.wty .textlink:hover{text-decoration:underline}
+.wty .formfoot{margin:16px 0 0;text-align:center;color:var(--soft);font-size:.92rem}
+
+/* v0.4.0：查詢結果 */
+.wty .results{display:grid;gap:14px;margin-top:18px}
+.wty .result-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.wty .result h3{margin:0;font-size:1.05rem;font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+.wty .status{flex:none;padding:3px 10px;border-radius:999px;font-size:.8rem;font-weight:600;letter-spacing:.03em}
+.wty .status.on{background:#e3ece4;color:var(--ok)}
+.wty .status.off{background:var(--error-bg);color:var(--error)}
+.wty .result dl{margin:0;display:grid;gap:6px}
+.wty .result dl div{display:flex;justify-content:space-between;gap:12px;font-size:.92rem}
+.wty .result dt{color:var(--soft)}
+.wty .result dd{margin:0;font-weight:600;text-align:right}
+.wty .results .links{margin:12px 0 0;font-size:.92rem;color:var(--soft);display:flex;flex-wrap:wrap;gap:6px 14px}
+.wty .notfound p{margin:0 0 10px;line-height:1.6}
+
+/* v0.4.0：入口頁三張卡片 */
+@media (min-width:720px){.wty .cards.three{grid-template-columns:repeat(3,1fr)}}
+.wty .cards.three a.card{padding:26px 22px 22px}
+/* v0.4.0：三個分頁在手機上不擠出畫面 */
+.wty .seg{max-width:100%}
+@media (max-width:520px){.wty .seg button{padding:8px 11px;font-size:.84rem}}

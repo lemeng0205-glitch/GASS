@@ -1,3 +1,4 @@
+// v0.5.0 | 2026-12-01 | 有設定 FAQ 網址的產品，在「Manual →」旁加「FAQ →」（開新分頁；只接受 https）
 // v0.4.0 | 2026-11-20 | 卡片主圖：優先用專員上傳的圖片（p.image）
 // v0.3.0 | 2026-11-19 | 每張說明書卡片都顯示語言標籤（多語言可點選、單一語言為純標示）
 'use client'
@@ -6,7 +7,7 @@
 import { useState } from 'react'
 
 export interface ManualAlt { label: string; url: string }
-export interface ManualItem { slug: string; name: string; url: string; noImage?: boolean; image?: string; alts?: ManualAlt[] }
+export interface ManualItem { slug: string; name: string; url: string; noImage?: boolean; image?: string; alts?: ManualAlt[]; faq?: string }
 export interface ManualGroup { key: string; label: string; items: ManualItem[] }
 
 export default function ManualTabs({ groups, openLabel }: { groups: ManualGroup[]; openLabel: string }) {
@@ -52,9 +53,16 @@ export default function ManualTabs({ groups, openLabel }: { groups: ManualGroup[
               )}
               <div className="flex flex-1 flex-col p-4">
                 <p className="text-[14px] font-medium leading-snug">{p.name}</p>
-                <span className="mt-auto pt-3 text-[12px] tracking-wider text-[var(--accent)]">{openLabel} →</span>
+                {!p.faq && <span className="mt-auto pt-3 text-[12px] tracking-wider text-[var(--accent)]">{openLabel} →</span>}
               </div>
             </a>
+            {p.faq?.startsWith('https://') && (
+              // 有 FAQ 時兩個按鈕並排（窄螢幕自動換行），不擠壓產品名稱
+              <div className="-mt-1 flex flex-wrap gap-x-4 gap-y-1 px-4 pb-3 text-[12px] tracking-wider">
+                <a href={p.url} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">{openLabel} →</a>
+                <a href={p.faq} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">FAQ →</a>
+              </div>
+            )}
             {p.alts && p.alts.length > 0 && (
               <div className="flex flex-wrap gap-1.5 px-4 pb-4">
                 {p.alts.length > 1 ? p.alts.map(a => (

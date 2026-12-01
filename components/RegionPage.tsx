@@ -1,3 +1,4 @@
+// v0.10.0 | 2026-12-01 | 「Get support」卡片在有保固區時改為頁面內切換（#support）
 // v0.9.0 | 2026-11-26 | 傳入 warranty 時，「保固登錄」卡片改為在頁面內顯示表單（#warranty）
 // v0.8.0 | 2026-11-19 | 「產品說明書」「電子模板」卡片改為切換下方內容（RegionBody）；電子模板清單由媒體庫自動產生
 // v0.7.0 | 2026-11-18 | 說明書清單改由呼叫端傳入（依國家從媒體庫自動產生，見 lib/catalog.ts）
@@ -23,6 +24,7 @@ export default function RegionPage(props: {
   const links = props.links.map(l =>
     l.key === 'templates' && templates.length ? { ...l, href: '#templates' }
     : l.key === 'warranty' && props.warranty ? { ...l, href: '#warranty' }
+    : l.key === 'support' && props.warranty ? { ...l, href: '#support' }
     : l)
   const q = `?lang=${lang}`
   return (

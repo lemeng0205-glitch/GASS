@@ -1,3 +1,4 @@
+// v0.2.0 | 2026-12-01 | 第二輪調整：登錄清單加收到日／保固到期日；申請清單加購買通路／訂單編號；新增海外產品 FAQ 網址（faq_list／faq_set）
 // v0.1.0 | 2026-11-26 | 全球保固資料管理 API（只給 ERP 伺服器呼叫）：海外保固登錄／諮詢維修清單（唯讀）、海外產品清單維護
 // 驗證：HMAC 簽章 + 時間戳，憑證是 PORTAL_WARRANTY_SECRET（與媒體庫的 PORTAL_ADMIN_SECRET 分開）。
 // 驗證失敗或沒設憑證一律回 404，不說明原因。登錄與申請只能讀，不能改或刪。
@@ -6,6 +7,10 @@ import { revalidateTag } from 'next/cache'
 import { verifyWarrantyAdmin } from '@/lib/adminAuth'
 import { rest } from '@/lib/supabaseRest'
 import { GW_PRODUCTS_TAG } from '@/lib/globalWarrantyProducts'
+import { PORTAL_TAG } from '@/lib/publicCache'
+import { publishedManuals } from '@/lib/mediaDb'
+import { getFaqLinks, setFaqLink } from '@/lib/faqDb'
+import { effectiveCountries } from '@/lib/countries'
 
 export const dynamic = 'force-dynamic'
 
@@ -46,15 +51,15 @@ export async function POST(req: Request) {
     case 'registrations_list': {
       const f = filters(body, ['name', 'email', 'order_no', 'reg_no', 'serial_no'])
       if (f === null) return fail('篩選條件格式錯誤')
-      const cols = 'reg_no,created_at,name,email,country,product,channel,order_no,purchase_date,serial_no,status'
+      const cols = 'reg_no,created_at,name,email,country,product,channel,order_no,purchase_date,received_date,warranty_until,serial_no,status'
       const r = await rest<unknown[]>(`warranty_registrations?select=${cols}&region=eq.intl&${f}`)
       return r.ok ? ok(r.data ?? []) : fail('讀取失敗', 502)
     }
     // ---- 諮詢維修（保固申請） ----
     case 'claims_list': {
-      const f = filters(body, ['contact_name', 'contact_email', 'claim_no', 'serial_no'])
+      const f = filters(body, ['contact_name', 'contact_email', 'claim_no', 'serial_no', 'order_no'])
       if (f === null) return fail('篩選條件格式錯誤')
-      const cols = 'claim_no,created_at,contact_name,contact_email,phone,country,product,serial_no,description,status,registration:warranty_registrations(reg_no)'
+      const cols = 'claim_no,created_at,contact_name,contact_email,phone,country,product,channel,order_no,serial_no,description,status,registration:warranty_registrations(reg_no,received_date,warranty_until)'
       const r = await rest<unknown[]>(`warranty_claims?select=${cols}&${f}`)
       return r.ok ? ok(r.data ?? []) : fail('讀取失敗', 502)
     }
@@ -94,6 +99,29 @@ export async function POST(req: Request) {
       const r = await rest<unknown[]>(`warranty_products?id=eq.${id}`, { method: 'DELETE', returning: true })
       if (!r.ok) return fail('刪除失敗', 502)
       revalidateTag(GW_PRODUCTS_TAG)
+      return ok(null)
+    }
+    // ---- 海外產品 FAQ 網址（掛在說明書卡片上，以說明書編號 slug 為準，各語言共用） ----
+    case 'faq_list': {
+      const [docs, faqs] = await Promise.all([publishedManuals(), getFaqLinks()])
+      const bySlug = new Map<string, { slug: string; title: string; countries: Set<string> }>()
+      for (const d of docs) {
+        const x = bySlug.get(d.slug) ?? { slug: d.slug, title: d.title, countries: new Set<string>() }
+        for (const c of effectiveCountries(d)) x.countries.add(c)
+        if (d.lang === 'en') x.title = d.title   // 有英文版就用英文名稱
+        bySlug.set(d.slug, x)
+      }
+      // 只列海外看得到的（有指定台灣以外的國家）；已設定 FAQ 但說明書已下架的也列出，方便清掉
+      const rows = [...bySlug.values()].filter(x => [...x.countries].some(c => c !== 'tw') || faqs.has(x.slug))
+        .map(x => ({ slug: x.slug, title: x.title, faq_url: faqs.get(x.slug)?.faqUrl ?? '', updated_by: faqs.get(x.slug)?.updatedBy ?? null, updated_at: faqs.get(x.slug)?.updatedAt ?? null }))
+      for (const [slug, f] of faqs) if (!bySlug.has(slug)) rows.push({ slug, title: `（已下架）${slug}`, faq_url: f.faqUrl, updated_by: f.updatedBy, updated_at: f.updatedAt })
+      rows.sort((a, b) => a.title.localeCompare(b.title))
+      return ok(rows)
+    }
+    case 'faq_set': {
+      const r = await setFaqLink(str(body.slug, 64), str(body.url, 600), str(body.actor, 64) || 'erp')
+      if (r.error) return fail(r.error, r.status)
+      revalidateTag(PORTAL_TAG)
       return ok(null)
     }
     default:

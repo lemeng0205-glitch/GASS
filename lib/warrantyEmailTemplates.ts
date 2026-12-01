@@ -1,3 +1,5 @@
+// v0.4.0 | 2026-12-01 | 第二輪調整（業務樣板 v0.3.2）：登錄確認信停用；客服通知信 regNo → warranty（收到日／到期日），新增 orderNo、channel；
+//                       申請已收到信不再顯示登錄編號
 // v0.3.0 | 2026-11-25 | 放進專案（lib/）；內容沿用業務 v0.2.0 草稿，esc() 多跳脫單引號
 // v0.2.0 | 2026-11-25 | 新增給客服的通知信 buildClaimStaffNotifyEmail；申請已收到信的 regNo 改為選填
 // v0.1.0 | 2026-11-24 | 全球保固頁信件樣板（英文、eiP 樣式）：登錄確認／保固申請已收到／保固申請有更新
@@ -133,6 +135,7 @@ type Common = { supportEmail: string; senderName: string };
 
 // ── 1. 登錄確認信（顧客完成保固登錄後）── kind: registration_confirm ──
 
+// 【2026-12-01 起停用】業務決定登錄後不產生編號、不寄確認信。函式保留備用，請不要再呼叫。
 export function buildRegistrationConfirmEmail(data: Common & { regNo: string }): BuiltEmail {
   const body = `
   ${heading("Thank you for registering")}
@@ -159,15 +162,12 @@ export function buildRegistrationConfirmEmail(data: Common & { regNo: string }):
 // ── 2. 保固申請已收到（顧客送出保固申請後）── kind: claim_received ──
 
 export function buildClaimReceivedEmail(
-  data: Common & { claimNo: string; regNo?: string | null },
+  data: Common & { claimNo: string },
 ): BuiltEmail {
-  // 沒登錄過保固的顧客也能提出申請，所以 regNo 可能沒有
-  const regNo = (data.regNo ?? "").trim();
   const body = `
   ${heading("We have received your warranty request")}
   ${para("Thank you for contacting us. Our support team will review your request and reply to you by email.")}
-  ${codeBox("Your request number", data.claimNo)}
-  ${regNo ? noteBox("Related warranty registration", esc(regNo)) : ""}`;
+  ${codeBox("Your request number", data.claimNo)}`;
 
   return {
     subject: `We have received your warranty request (${data.claimNo})`,
@@ -178,7 +178,6 @@ export function buildClaimReceivedEmail(
       "Thank you for contacting us. Our support team will review your request and reply to you by email.",
       "",
       `Your request number: ${data.claimNo}`,
-      regNo ? `Related warranty registration: ${regNo}` : "",
       footerText(data.supportEmail, data.senderName),
     ].join("\n"),
   };
@@ -192,7 +191,12 @@ export function buildClaimReceivedEmail(
 
 export type ClaimStaffNotifyData = {
   claimNo: string;
-  regNo?: string | null;
+  /** 對應到的保固登錄（同 Email＋訂單編號最近一筆）；找不到傳 null，信裡顯示 Not registered */
+  warranty?: { receivedDate?: string | null; warrantyUntil?: string | null } | null;
+  /** 訂單編號（諮詢維修必填） */
+  orderNo: string;
+  /** 購買通路：客服要知道通路才能核對訂單編號 */
+  channel?: string | null;
   contactName: string;
   contactEmail: string;
   country?: string | null;
@@ -203,13 +207,19 @@ export type ClaimStaffNotifyData = {
 };
 
 export function buildClaimStaffNotifyEmail(data: ClaimStaffNotifyData): BuiltEmail {
+  const w = data.warranty;
+  const warrantyText = w
+    ? `Registered. Received ${(w.receivedDate ?? "").trim() || "-"}, covered until ${(w.warrantyUntil ?? "").trim() || "-"}`
+    : "Not registered";
   const rows: [string, string][] = [
     ["Request number", data.claimNo],
-    ["Warranty registration", (data.regNo ?? "").trim() || "Not registered"],
+    ["Warranty registration", warrantyText],
     ["Name", data.contactName],
     ["Email", data.contactEmail],
     ["Country", (data.country ?? "").trim().toUpperCase() || "-"],
     ["Product", data.product],
+    ["Purchased from", (data.channel ?? "").trim() || "-"],
+    ["Order number", (data.orderNo ?? "").trim() || "-"],
     ["Serial number", (data.serialNo ?? "").trim() || "-"],
     ["Phone", (data.phone ?? "").trim() || "-"],
   ];

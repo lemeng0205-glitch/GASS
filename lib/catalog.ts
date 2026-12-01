@@ -1,3 +1,4 @@
+// v0.7.0 | 2026-12-01 | 每個產品帶 FAQ 網址（warranty_faq_links；沒設定就沒有）
 // v0.6.1 | 2026-12-01 | 主圖改用固定網址 /m/<slug>/c/<id>（簽名連結 1 小時過期，頁面快取較久會破圖）
 // v0.6.0 | 2026-11-30 | 套用各國自訂順序（warranty_display_order：類別順序、產品順序）；可不產生主圖連結（ERP 總覽用）
 // v0.5.0 | 2026-11-20 | 說明書卡片主圖：專員上傳的主圖優先
@@ -14,6 +15,7 @@ import { getAllCountries } from './countryDb'
 import { getLanguages, labelMap } from './languageDb'
 import { coverUrl, publishedManuals, type PublicDoc } from './mediaDb'
 import { byOrder, getOrder } from './displayOrderDb'
+import { getFaqLinks, safeFaqUrl } from './faqDb'
 import type { ManualGroup, ManualItem } from '@/components/ManualTabs'
 
 export async function catalogFor(country: string, ui: PortalLang, withImages = true): Promise<ManualGroup[]> {
@@ -48,7 +50,9 @@ export async function catalogFor(country: string, ui: PortalLang, withImages = t
     items.push(item)
   }
 
-  const order = await getOrder(country)
+  // FAQ 按鈕只給海外頁（台灣頁不變）
+  const [order, faqs] = await Promise.all([getOrder(country), country === 'tw' ? Promise.resolve(new Map()) : getFaqLinks()])
+  for (const i of items) { const u = safeFaqUrl(faqs.get(i.slug)?.faqUrl); if (u) i.faq = u }
 
   // 類別清單來自資料庫（專員在 ERP「類別管理」維護，依排序）；英文介面顯示英文名稱 → 其他
   const cats = await getCategories()

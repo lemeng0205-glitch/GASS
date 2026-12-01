@@ -1,26 +1,27 @@
+// v0.3.0 | 2026-12-01 | 第二輪調整：必填購買通路＋訂單編號、拿掉登錄編號；欄位錯誤回傳欄位名稱
 // v0.2.0 | 2026-11-26 | 產品清單改讀資料庫（業務在 ERP 維護）
 // v0.1.0 | 2026-11-25 | 諮詢維修（保固申請）API：驗證 → 防濫用 → 寫入 warranty_claims → 通知客服＋寄「已收到」信（失敗不影響申請）
-// 回應不透露登錄編號是否存在（填錯編號與正常情況的回應相同）。
+// 回應不透露有沒有對應到保固登錄。
 import { NextResponse } from 'next/server'
-import { clientIp, createClaim, parseClaim, tooManyFromIp, tooManyGlobal } from '@/lib/globalWarranty'
+import { clientIp, createClaim, fakeClaimNo, parseClaim, tooManyFromIp, tooManyGlobal } from '@/lib/globalWarranty'
 import { getOnSaleProducts } from '@/lib/globalWarrantyProducts'
 
 export async function POST(req: Request) {
   let body: unknown
-  try { body = await req.json() } catch { return NextResponse.json({ error: 'bad_request' }, { status: 400 }) }
+  try { body = await req.json() } catch { return NextResponse.json({ ok: false, error: 'bad_request' }, { status: 400 }) }
   if (typeof body === 'object' && body !== null && (body as { website?: unknown }).website) {
-    return NextResponse.json({ claimNo: 'EC00000000' })
+    return NextResponse.json({ ok: true, claimNo: fakeClaimNo() })
   }
   const products = new Set((await getOnSaleProducts()).map(p => p.name))
   const input = parseClaim(body, products)
-  if (!input) return NextResponse.json({ error: 'invalid' }, { status: 400 })
+  if (!input.ok) return NextResponse.json({ ok: false, errors: input.errors }, { status: 400 })
   try {
     if (tooManyFromIp('claim', clientIp(req.headers), 5) || await tooManyGlobal('warranty_claims', 60)) {
-      return NextResponse.json({ error: 'rate' }, { status: 429 })
+      return NextResponse.json({ ok: false, error: 'rate' }, { status: 429 })
     }
-    return NextResponse.json(await createClaim(input))
+    return NextResponse.json(await createClaim(input.value))
   } catch (e) {
     console.error('global claim failed:', String((e as Error)?.message ?? e).replace(/[^\s@]+@[^\s@]+/g, '<email>'))
-    return NextResponse.json({ error: 'server' }, { status: 500 })
+    return NextResponse.json({ ok: false, error: 'server' }, { status: 500 })
   }
 }

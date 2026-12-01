@@ -1,4 +1,5 @@
 // ================================================
+// v0.9.0 | 2026-12-01 | 海外頁快速連結第三格 FAQ → Get support（諮詢維修）；頁首說明改為 support
 // v0.8.0 | 2026-11-26 | 海外「保固登錄」正式改連本站新版全球保固頁 /warranty（寄信實測通過）
 // v0.7.0 | 2026-11-25 | 海外「保固登錄」改回舊 WordPress 頁（/warranty 舊版靜態頁作廢，等新版上線）
 // v0.6.0 | 2026-11-24 | 海外「保固登錄」改連本站 /warranty（海外業務交接包的登錄頁）
@@ -94,7 +95,7 @@ export const COPY = {
   twTitle:    { zh: '台灣售後服務中心', en: 'Taiwan Service Center' },
   twSub:      { zh: '說明書、保固登錄與常用資源都在這裡。', en: 'Manuals, warranty registration and resources.' },
   usTitle:    { zh: '海外售後服務中心', en: 'International Service Center' },
-  usSub:      { zh: '說明書、保固登錄與常見問題。', en: 'Manuals, warranty registration and FAQ.' },
+  usSub:      { zh: '說明書、保固登錄與客服支援。', en: 'Manuals, warranty registration and support.' },
   countrySuffix: { zh: '服務中心', en: 'Service Center' },
   otherGroup: { zh: '其他', en: 'Other' },
 } satisfies Record<string, L10n>
@@ -121,8 +122,8 @@ export const US_LINKS: QuickLink[] = [
     desc: { zh: '登錄您的產品以享保固服務', en: 'Register your product' }, href: WARRANTY_GLOBAL },
   { key: 'manuals',  label: { zh: '產品說明書', en: 'Product manuals' },
     desc: { zh: '鍵盤保護殼、觸控筆說明書', en: 'Keyboard cases & styluses' }, href: '#manuals' },
-  { key: 'faq',      label: { zh: '常見問題', en: 'FAQ' },
-    desc: { zh: '常見問題與解答', en: 'Frequently asked questions' }, href: 'https://eipstore.com/blogs/guide-2026' },
+  { key: 'support',  label: { zh: '客服支援', en: 'Get support' },
+    desc: { zh: '聯繫客服團隊', en: 'Contact our support team' }, href: '/warranty/support' },
 ]
 
 export type ProductLine = 'keyboard' | 'stylus'
