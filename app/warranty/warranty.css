@@ -1,3 +1,4 @@
+/* v0.5.0 | 2026-12-01 | 第三輪調整：.infonote（365 天說明）、查詢結果說明文字 */
 /* v0.4.0 | 2026-12-01 | 第二輪調整：必填星號、錯誤總覽、FAQ 提示列、查詢結果卡片、入口三張卡片 */
 /* v0.3.0 | 2026-11-26 | 新增嵌入各國服務頁用的樣式（.wty-embed、.seg 分頁切換） */
 /* v0.1.0 | 2026-11-25 | 全球保固頁（海外）樣式：移植自業務畫面參考 warranty.css，全部限定在 .wty 底下，不影響其他頁 */
@@ -170,3 +171,8 @@
 /* v0.4.0：三個分頁在手機上不擠出畫面 */
 .wty .seg{max-width:100%}
 @media (max-width:520px){.wty .seg button{padding:8px 11px;font-size:.84rem}}
+/* v0.5.0：第三輪——登錄表單的保固說明（資訊提示）與查詢結果的說明 */
+.wty .infonote{display:flex;gap:10px;align-items:flex-start;margin:4px 0 16px;padding:12px 14px;border-radius:10px;
+  background:rgba(140,127,104,.1);border:1px solid rgba(140,127,104,.22);font-size:.92rem;line-height:1.55;color:var(--ink)}
+.wty .infonote svg{flex:none;width:18px;height:18px;margin-top:1px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round}
+.wty .result .note{margin:10px 0 0;font-size:.88rem;color:var(--soft);line-height:1.55}

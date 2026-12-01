@@ -1,3 +1,4 @@
+// v0.4.0 | 2026-12-01 | 第三輪：查詢卡片副標改為「查詢登錄」（不再顯示保固期間）
 // v0.3.0 | 2026-12-01 | 三張卡片：新增「Check your warranty」（查詢保固）；按鈕文字與箭頭之間加空格
 // v0.2.0 | 2026-11-26 | 卡片改用圖示、加大、按鈕樣式；移除重複的站名小字；下方加說明書連結與客服信箱
 // v0.1.0 | 2026-11-25 | 全球保固頁入口：兩張卡片（保固登錄、諮詢維修）
@@ -35,7 +36,7 @@ function ChatIcon() {
 
 const CARDS = [
   { href: '/warranty/register', icon: <ShieldIcon />, title: 'Register your warranty', sub: 'Just bought an eiP product? Register it in about a minute.', go: 'Register' },
-  { href: '/warranty/lookup', icon: <SearchIcon />, title: 'Check your warranty', sub: 'Already registered? See your coverage with your email and order number.', go: 'Check warranty' },
+  { href: '/warranty/lookup', icon: <SearchIcon />, title: 'Check your warranty', sub: 'Already registered? Look up your registration with your email and order number.', go: 'Check warranty' },
   { href: '/warranty/support', icon: <ChatIcon />, title: 'Get support', sub: 'Something not working? Tell us and our support team will reply by email.', go: 'Contact support' },
 ]
 

@@ -1,3 +1,4 @@
+// v0.3.0 | 2026-12-01 | 第三輪：不再收集收到產品日；tick → check。需業務送公司確認
 // v0.2.0 | 2026-12-01 | 第二輪調整：購買日期 → 收到產品日；移除登錄編號；加入用 Email＋訂單編號查詢保固。需業務送公司確認
 // v0.1.0 | 2026-11-25 | 全球保固頁隱私政策：沿用業務 privacy.html v0.3.0（負責人已確認），依新版補上
 //   諮詢維修收集的電話、問題描述；資料改存本站資料庫（不再是 Google）。改動處仍需負責人或法務再確認。
@@ -27,7 +28,7 @@ export default function Page() {
             <tr><td>Name, email address</td><td>To identify your registration or request and contact you about warranty or after-sales support.</td></tr>
             <tr><td>Country / region</td><td>To apply the correct warranty terms and arrange service.</td></tr>
             <tr><td>Product, serial number (optional)</td><td>To know which product is covered.</td></tr>
-            <tr><td>Where you bought it, order number, the date you received the product</td><td>To confirm the purchase and work out the warranty period.</td></tr>
+            <tr><td>Where you bought it, order number</td><td>To confirm the purchase and work out the warranty period.</td></tr>
             <tr><td>Description of the problem, phone number (optional)</td><td>To understand and handle your support request.</td></tr>
           </tbody>
         </table>
@@ -44,7 +45,7 @@ export default function Page() {
         <p>We do not sell your information, and we do not use it for marketing unless you separately agree to that.</p>
 
         <h2>4. Legal basis</h2>
-        <p>Where the law requires a legal basis (for example in the EU and the UK), we rely on your consent, given when you tick the box on the form, and on our need to carry out the warranty or support service you asked for.</p>
+        <p>Where the law requires a legal basis (for example in the EU and the UK), we rely on your consent, given when you check the box on the form, and on our need to carry out the warranty or support service you asked for.</p>
 
         <h2>5. Who we share it with</h2>
         <ul>

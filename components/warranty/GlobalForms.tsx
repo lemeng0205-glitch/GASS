@@ -1,4 +1,5 @@
 'use client'
+// v0.6.0 | 2026-12-01 | 第三輪調整：登錄不收日期，改顯示固定說明（365 天自收到產品起算）；完成畫面與查詢結果不顯示到期日／狀態，查詢改顯示登錄日期
 // v0.5.0 | 2026-12-01 | 產品選單依所選國家列出、順序跟該國網站排序（byCountry）；嵌入國家頁時國家先帶好（defaultCountry）
 // v0.4.0 | 2026-12-01 | 第二輪調整：
 //   - 登錄：購買日期 → 收到產品日；完成畫面不顯示編號，改顯示保固到期日＋「Check my warranty」「Contact support」
@@ -14,7 +15,7 @@ import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GW_CHANNELS, GW_COUNTRIES } from '@/lib/globalWarrantyLists'
 import {
-  DEFAULT_ORDER_HINT, MIN_DATE, fmtDate, normalizeOrderNo, okEmail, okReceivedDate, orderFormatMessage,
+  DEFAULT_ORDER_HINT, MIN_DATE, fmtDate, normalizeOrderNo, okEmail, orderFormatMessage,
   orderHint, orderNoCandidates, orderNoError, orderPlaceholder, type FieldError,
 } from '@/lib/gwRules'
 
@@ -45,8 +46,6 @@ const FIELDS: Record<Mode, Field[]> = {
   register: [
     NAME, { ...EMAIL, hint: 'We use this to find your registration if you need support.' }, COUNTRY, PRODUCT, CHANNEL,
     { ...ORDER, hint: 'You will need this, together with your email, to check your warranty later.' },
-    { name: 'receivedDate', label: 'Date you received the product', kind: 'date', required: true, max: 10,
-      hint: 'Your warranty covers 365 days from this date.', err: 'Please enter a date that is not in the future.' },
     SERIAL,
   ],
   claim: [
@@ -80,7 +79,6 @@ function errorOf(f: Field, values: Record<string, string>, mode: Mode): string |
   if (!s) return f.required ? f.err : null
   if (s.length > f.max || (f.min && s.length < f.min)) return f.err
   if (f.kind === 'email' && !okEmail(s)) return f.err
-  if (f.name === 'receivedDate' && !okReceivedDate(s, localToday())) return f.err
   return null
 }
 
@@ -96,7 +94,8 @@ function savePrefill(p: Record<string, string | undefined>) {
   try { sessionStorage.setItem(PREFILL_KEY, JSON.stringify(p)) } catch { /* 存不了就不帶入 */ }
 }
 
-interface LookupItem { product: string; channel: string; receivedDate: string; warrantyUntil: string; active: boolean }
+interface LookupItem { product: string; channel: string; registeredOn: string }
+const WARRANTY_NOTE = 'Your warranty covers 365 days from the date you received the product.'
 
 type GwProduct = { category: string; name: string }
 
@@ -128,7 +127,7 @@ export default function GlobalForm({ mode, products, byCountry, defaultCountry, 
   const [tried, setTried] = useState(false)                         // 按過送出才顯示最上方的提示
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
-  const [done, setDone] = useState<{ until?: string; claimNo?: string } | null>(null)
+  const [done, setDone] = useState<{ claimNo?: string } | null>(null)
   const [found, setFound] = useState<LookupItem[] | null>(null)
   const hp = useRef<HTMLInputElement>(null)
   const topRef = useRef<HTMLDivElement>(null)
@@ -207,7 +206,7 @@ export default function GlobalForm({ mode, products, byCountry, defaultCountry, 
         body: JSON.stringify({ ...values, consent: conf.consent ? true : undefined, website: hp.current?.value ?? '' }),
       })
       const out = await res.json().catch(() => null) as
-        { ok?: boolean; errors?: FieldError[]; warranty_until?: string; claimNo?: string; items?: LookupItem[] } | null
+        { ok?: boolean; errors?: FieldError[]; claimNo?: string; items?: LookupItem[] } | null
       if (res.status === 429) throw new Error('Too many attempts. Please wait a few minutes and try again.')
       if (res.status === 400 && out?.errors?.length) {
         // 伺服器退回：用同樣的方式標出欄位
@@ -221,7 +220,7 @@ export default function GlobalForm({ mode, products, byCountry, defaultCountry, 
       }
       if (!res.ok || !out?.ok) throw new Error('')
       if (mode === 'lookup') { setFound(out.items ?? []); return }
-      setDone({ until: out.warranty_until, claimNo: out.claimNo })
+      setDone({ claimNo: out.claimNo })
     } catch (err) {
       setError((err as Error).message || 'Sorry, something went wrong on our side. Please try again in a moment.')
       setTimeout(() => topRef.current?.scrollIntoView({ block: 'center' }), 0)
@@ -252,15 +251,15 @@ export default function GlobalForm({ mode, products, byCountry, defaultCountry, 
 
   if (done) {
     const shown = fields.filter(f => f.name !== 'description' && values[f.name].trim())
-    const rows = shown.map(f => [f.label, f.name === 'receivedDate' ? fmtDate(values[f.name]) : optionLabel(f.name, values[f.name].trim())])
+    const rows = shown.map(f => [f.label, optionLabel(f.name, values[f.name].trim())])
     const contact = { name: values.name, email: values.email, country: values.country, product: values.product, channel: values.channel, orderNo: values.orderNo }
     return (
       <section ref={doneRef} tabIndex={-1} className="wg done rise" onPointerMove={glow} aria-live="polite">
         <svg className="check" viewBox="0 0 68 68" aria-hidden="true"><circle cx="34" cy="34" r="30" /><path d="M21 35.5l9 9 17-19" /></svg>
         {mode === 'register' ? <>
           <h2>Your warranty is registered</h2>
-          <p>Your product is covered until <strong>{fmtDate(done.until)}</strong>.</p>
-          <p>You can check your warranty anytime with your email and order number.</p>
+          <p>{WARRANTY_NOTE}</p>
+          <p>You can check your registration anytime with your email and order number.</p>
         </> : <>
           <h2>We have received your request</h2>
           <p>Our support team will reply to you by email. Please check your inbox (and spam folder).</p>
@@ -359,6 +358,13 @@ export default function GlobalForm({ mode, products, byCountry, defaultCountry, 
           <input ref={hp} id="gw-website" name="website" type="text" tabIndex={-1} autoComplete="off" />
         </div>
 
+        {mode === 'register' && (
+          <p className="infonote rise" style={rise(fields.length + 4)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
+            {WARRANTY_NOTE}
+          </p>
+        )}
+
         {conf.consent && (
           <div className={`field rise${bad.has('consent') ? ' invalid' : ''}`} style={rise(fields.length + 4)}>
             <div className="consent">
@@ -395,13 +401,12 @@ export default function GlobalForm({ mode, products, byCountry, defaultCountry, 
             <article key={i} className="wg result">
               <div className="result-head">
                 <h3>{x.product}</h3>
-                <span className={`status ${x.active ? 'on' : 'off'}`}>{x.active ? 'Active' : 'Expired'}</span>
               </div>
               <dl>
                 <div><dt>Product</dt><dd>{x.product}</dd></div>
-                <div><dt>Received on</dt><dd>{fmtDate(x.receivedDate)}</dd></div>
-                <div><dt>Covered until</dt><dd>{fmtDate(x.warrantyUntil)}</dd></div>
+                <div><dt>Registered on</dt><dd>{fmtDate(x.registeredOn)}</dd></div>
               </dl>
+              <p className="note">{WARRANTY_NOTE}</p>
               <p className="links">Need help with this product?{' '}
                 <Go to="claim" className="textlink" prefill={{ email: values.email, orderNo: values.orderNo, product: x.product, channel: x.channel }}>Contact support →</Go>
               </p>

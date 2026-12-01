@@ -1,3 +1,4 @@
+// v0.5.0 | 2026-12-01 | 第三輪調整（業務樣板 v0.4.0）：客服通知信的 warranty 改成 { registeredOn }（登錄不再收日期）
 // v0.4.0 | 2026-12-01 | 第二輪調整（業務樣板 v0.3.2）：登錄確認信停用；客服通知信 regNo → warranty（收到日／到期日），新增 orderNo、channel；
 //                       申請已收到信不再顯示登錄編號
 // v0.3.0 | 2026-11-25 | 放進專案（lib/）；內容沿用業務 v0.2.0 草稿，esc() 多跳脫單引號
@@ -191,8 +192,8 @@ export function buildClaimReceivedEmail(
 
 export type ClaimStaffNotifyData = {
   claimNo: string;
-  /** 對應到的保固登錄（同 Email＋訂單編號最近一筆）；找不到傳 null，信裡顯示 Not registered */
-  warranty?: { receivedDate?: string | null; warrantyUntil?: string | null } | null;
+  /** 對應到的保固登錄（同 Email＋訂單編號最近一筆）的登錄日期 YYYY-MM-DD；找不到傳 null，信裡顯示 Not registered */
+  warranty?: { registeredOn?: string | null } | null;
   /** 訂單編號（諮詢維修必填） */
   orderNo: string;
   /** 購買通路：客服要知道通路才能核對訂單編號 */
@@ -209,7 +210,7 @@ export type ClaimStaffNotifyData = {
 export function buildClaimStaffNotifyEmail(data: ClaimStaffNotifyData): BuiltEmail {
   const w = data.warranty;
   const warrantyText = w
-    ? `Registered. Received ${(w.receivedDate ?? "").trim() || "-"}, covered until ${(w.warrantyUntil ?? "").trim() || "-"}`
+    ? `Registered on ${(w.registeredOn ?? "").trim() || "-"}`
     : "Not registered";
   const rows: [string, string][] = [
     ["Request number", data.claimNo],

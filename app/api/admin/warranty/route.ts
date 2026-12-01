@@ -1,3 +1,4 @@
+// v0.3.0 | 2026-12-01 | 第三輪：申請清單的對應登錄改帶登錄時間（不再有收到日／到期日）
 // v0.2.0 | 2026-12-01 | 第二輪調整：登錄清單加收到日／保固到期日；申請清單加購買通路／訂單編號；新增海外產品 FAQ 網址（faq_list／faq_set）
 // v0.1.0 | 2026-11-26 | 全球保固資料管理 API（只給 ERP 伺服器呼叫）：海外保固登錄／諮詢維修清單（唯讀）、海外產品清單維護
 // 驗證：HMAC 簽章 + 時間戳，憑證是 PORTAL_WARRANTY_SECRET（與媒體庫的 PORTAL_ADMIN_SECRET 分開）。
@@ -59,7 +60,7 @@ export async function POST(req: Request) {
     case 'claims_list': {
       const f = filters(body, ['contact_name', 'contact_email', 'claim_no', 'serial_no', 'order_no'])
       if (f === null) return fail('篩選條件格式錯誤')
-      const cols = 'claim_no,created_at,contact_name,contact_email,phone,country,product,channel,order_no,serial_no,description,status,registration:warranty_registrations(reg_no,received_date,warranty_until)'
+      const cols = 'claim_no,created_at,contact_name,contact_email,phone,country,product,channel,order_no,serial_no,description,status,registration:warranty_registrations(reg_no,created_at)'
       const r = await rest<unknown[]>(`warranty_claims?select=${cols}&${f}`)
       return r.ok ? ok(r.data ?? []) : fail('讀取失敗', 502)
     }

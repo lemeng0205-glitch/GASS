@@ -1,3 +1,4 @@
+// v0.4.0 | 2026-12-01 | 第三輪調整：登錄不收任何日期（不寫 received_date／warranty_until）；查詢回產品＋登錄日期；客服通知信顯示登錄日期
 // v0.3.0 | 2026-12-01 | 第二輪調整：登錄改「收到產品日」＋保固到期日、不再產生編號給客人也不寄信、重複登錄回既有那筆；
 //                       新增查詢保固（Email＋訂單編號）；諮詢維修加必填的購買通路與訂單編號、拿掉登錄編號；
 //                       欄位錯誤回傳欄位名稱（前端標紅對應欄位）；規則與前端共用 lib/gwRules.ts
@@ -10,7 +11,7 @@ import { GW_CHANNELS, GW_COUNTRIES } from './globalWarrantyLists'
 import { sendWarrantyMail, warrantyMailIdentity } from './warrantyMail'
 import { buildClaimReceivedEmail, buildClaimStaffNotifyEmail } from './warrantyEmailTemplates'
 import {
-  addDays, normalizeOrderNo, okEmail, okReceivedDate, orderNoCandidates, orderNoError, warrantyUntil,
+  normalizeOrderNo, okEmail, orderNoCandidates, orderNoError,
   type FieldError,
 } from './gwRules'
 
@@ -21,7 +22,6 @@ const oneLine = (v: unknown) => clean(v).replace(/[\r\n\t]+/g, ' ')
 const within = (s: string, min: number, max: number) => s.length >= min && s.length <= max
 const COUNTRY_CODES = new Set(GW_COUNTRIES.map(c => c.code))
 const optional = (s: string, min: number, max: number): string | null | false => (s ? (within(s, min, max) ? s : false) : null)
-const todayUtc = () => new Date().toISOString().slice(0, 10)
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; errors: FieldError[] }
 const asRecord = (raw: unknown) => (typeof raw === 'object' && raw !== null ? raw as Record<string, unknown> : null)
@@ -46,7 +46,7 @@ function common(r: Record<string, unknown>, products: Set<string>, errors: Field
 
 export interface RegistrationInput {
   name: string; email: string; country: string; product: string; channel: string
-  orderNo: string; receivedDate: string; serialNo: string | null
+  orderNo: string; serialNo: string | null
 }
 
 /** products = 目前販售中的產品名稱（來自 warranty_products） */
@@ -55,12 +55,10 @@ export function parseRegistration(raw: unknown, products: Set<string>): Parsed<R
   if (!r) return { ok: false, errors: [] }
   const errors: FieldError[] = []
   const v = common(r, products, errors)
-  const receivedDate = oneLine(r.receivedDate)
-  // 不晚於今天（容許時區差一天）
-  if (!okReceivedDate(receivedDate, addDays(todayUtc(), 1))) errors.push({ field: 'receivedDate', code: 'format' })
+  // 第三輪：不收日期；舊頁面若還帶 receivedDate／purchaseDate，直接忽略
   const serialNo = optional(oneLine(r.serialNo), 1, 60)
   if (serialNo === false) errors.push({ field: 'serialNo', code: 'format' })
-  return errors.length ? { ok: false, errors } : { ok: true, value: { ...v, receivedDate, serialNo: serialNo || null } }
+  return errors.length ? { ok: false, errors } : { ok: true, value: { ...v, serialNo: serialNo || null } }
 }
 
 export interface ClaimInput {
@@ -118,51 +116,48 @@ export const clientIp = (h: Headers) => (h.get('x-forwarded-for') ?? '').split('
 // ---------- 查詢（查詢保固、諮詢維修對應登錄、重複登錄共用） ----------
 // PostgREST in.(...)：每個值用雙引號包起來（內部的 \ 與 " 跳脫），再整段 URL 編碼；訂單編號可能含逗號、括號
 const inList = (vals: string[]) => encodeURIComponent(`(${vals.map(v => `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`).join(',')})`)
-// 只查海外的新登錄（有收到日的）；台灣舊資料不在範圍內
-const OVERSEAS = 'region=eq.intl&received_date=not.is.null'
+// 只查海外表單的登錄；台灣資料不在範圍內
+const OVERSEAS = 'region=eq.intl&source=eq.overseas-web'
 
-interface RegRow { id: string; product: string; channel: string; received_date: string; warranty_until: string | null }
+interface RegRow { id: string; product: string; channel: string; created_at: string }
+/** 登錄日期（台灣時間的日期，YYYY-MM-DD） */
+const regDate = (iso: string) => new Date(new Date(iso).getTime() + 8 * 3_600_000).toISOString().slice(0, 10)
 
 /** Email＋訂單編號都相符的海外登錄（新到舊，最多 limit 筆）。不論 Email 是否存在都只發一次同樣的查詢 */
 async function findRegistrations(email: string, orderNos: string[], limit: number, product?: string): Promise<RegRow[]> {
   if (!orderNos.length) return []
   const p = product ? `&product=eq.${encodeURIComponent(product)}` : ''
   const r = await rest<RegRow[]>(
-    `warranty_registrations?select=id,product,channel,received_date,warranty_until&${OVERSEAS}` +
+    `warranty_registrations?select=id,product,channel,created_at&${OVERSEAS}` +
     `&email=eq.${encodeURIComponent(email)}&order_no=in.${inList(orderNos)}${p}&order=created_at.desc&limit=${limit}`)
   if (!r.ok) throw new Error(`lookup failed: ${r.status}`)
   return r.data ?? []
 }
 
-export interface LookupItem { product: string; channel: string; receivedDate: string; warrantyUntil: string; active: boolean }
+export interface LookupItem { product: string; channel: string; registeredOn: string }
 
-/** 查詢保固：只回傳產品、收到日、到期日、狀態（＋通路，給「聯繫客服」帶入用） */
+/** 查詢保固：只回傳產品、登錄日期（＋通路，給「聯繫客服」帶入用） */
 export async function lookupWarranty(v: LookupInput): Promise<LookupItem[]> {
   const rows = await findRegistrations(v.email, v.orderNos, 20)
-  const today = todayUtc()
-  return rows.map(x => {
-    const until = x.warranty_until ?? warrantyUntil(x.received_date)
-    return { product: x.product, channel: x.channel, receivedDate: x.received_date, warrantyUntil: until, active: today <= until }
-  })
+  return rows.map(x => ({ product: x.product, channel: x.channel, registeredOn: regDate(x.created_at) }))
 }
 
 // ---------- 寫入與寄信 ----------
-/** 保固登錄：不寄信、不回傳編號。同 Email＋訂單編號＋產品已登錄過 → 不新增，回既有那筆的到期日 */
-export async function createRegistration(v: RegistrationInput): Promise<{ ok: true; warranty_until: string }> {
+/** 保固登錄：不寄信、不回傳編號、不收日期。同 Email＋訂單編號＋產品已登錄過 → 不新增，照樣回成功 */
+export async function createRegistration(v: RegistrationInput): Promise<{ ok: true }> {
   const dup = await findRegistrations(v.email, orderNoCandidates(v.orderNo), 1, v.product)
-  if (dup[0]) return { ok: true, warranty_until: dup[0].warranty_until ?? warrantyUntil(dup[0].received_date) }
+  if (dup[0]) return { ok: true }
 
-  const until = warrantyUntil(v.receivedDate)
   const r = await rest('warranty_registrations', {
     method: 'POST',
     body: {
       name: v.name, email: v.email, country: v.country, product: v.product, channel: v.channel,
-      order_no: v.orderNo, received_date: v.receivedDate, warranty_until: until, serial_no: v.serialNo,
+      order_no: v.orderNo, serial_no: v.serialNo,
       consent_at: new Date().toISOString(), source: 'overseas-web', region: 'intl',
     },
   })
   if (!r.ok) throw new Error(`insert registration failed: ${r.status}`)
-  return { ok: true, warranty_until: until }
+  return { ok: true }
 }
 
 export async function createClaim(v: ClaimInput): Promise<{ ok: true; claimNo: string }> {
@@ -187,7 +182,7 @@ export async function createClaim(v: ClaimInput): Promise<{ ok: true; claimNo: s
     kind: 'claim_staff_notify', to: id?.supportEmail, replyTo: v.email, claimId: row.id, registrationId: reg?.id,
     mail: buildClaimStaffNotifyEmail({
       claimNo: row.claim_no,
-      warranty: reg ? { receivedDate: reg.received_date, warrantyUntil: reg.warranty_until ?? warrantyUntil(reg.received_date) } : null,
+      warranty: reg ? { registeredOn: regDate(reg.created_at) } : null,
       orderNo: v.orderNo, channel: v.channel, contactName: v.name, contactEmail: v.email,
       country: v.country, product: v.product, serialNo: v.serialNo, phone: v.phone, description: v.description,
     }),
