@@ -1,4 +1,5 @@
 'use client'
+// v0.4.0 | 2026-12-03 | 海外頁的說明書卡片用新版面（Manual／FAQ 按鈕）
 // v0.3.0 | 2026-12-01 | 快速連結「Get support」：打開下方保固區的諮詢維修分頁；保固區分頁由這裡控制
 // v0.2.0 | 2026-11-26 | 新增「保固登錄」切換：表單直接顯示在下方（WarrantyPanel），跟說明書、模板同一套切換
 // v0.1.0 | 2026-11-19 | 快捷卡片「產品說明書」「電子模板」改為切換下方內容（不再兩區塊疊在一起），目前選中的卡片會亮起
@@ -50,7 +51,7 @@ export default function RegionBody(props: {
 
       <section id="manuals" hidden={tab !== 'manuals'} className="mt-10 scroll-mt-24">
         <h2 className="sr-only">{props.manualsTitle}</h2>
-        <ManualTabs groups={groups} openLabel={props.openLabel} />
+        <ManualTabs groups={groups} openLabel={props.openLabel} buttons={!!props.warranty} />
       </section>
 
       {hasTemplates && (

@@ -1,3 +1,4 @@
+// v0.5.1 | 2026-12-03 | 諮詢維修的兩封信同時寄（原本一封接一封，客人要等十幾秒）
 // v0.5.0 | 2026-12-01 | 客人資料改存 ERP：登錄、諮詢、查詢都透過 ERP 專用窗口（lib/erpIntake.ts），本站資料庫不再存客人資料；全站每小時上限改由 ERP 擋
 // v0.4.0 | 2026-12-01 | 第三輪調整：登錄不收任何日期（不寫 received_date／warranty_until）；查詢回產品＋登錄日期；客服通知信顯示登錄日期
 // v0.3.0 | 2026-12-01 | 第二輪調整：登錄改「收到產品日」＋保固到期日、不再產生編號給客人也不寄信、重複登錄回既有那筆；
@@ -154,8 +155,8 @@ export async function createClaim(v: ClaimInput): Promise<{ ok: true; claimNo: s
   })
 
   const id = warrantyMailIdentity()
-  // 1. 通知客服（收件人固定是客服信箱，Reply-To = 顧客）
-  await sendWarrantyMail({
+  // 兩封同時寄：1. 通知客服（收件人固定是客服信箱，Reply-To = 顧客）；2. 給顧客的「已收到」信
+  await Promise.all([sendWarrantyMail({
     kind: 'claim_staff_notify', to: id?.supportEmail, replyTo: v.email, claimId: row.id, registrationId: reg?.id,
     mail: buildClaimStaffNotifyEmail({
       claimNo: row.claim_no,
@@ -163,12 +164,10 @@ export async function createClaim(v: ClaimInput): Promise<{ ok: true; claimNo: s
       orderNo: v.orderNo, channel: v.channel, contactName: v.name, contactEmail: v.email,
       country: v.country, product: v.product, serialNo: v.serialNo, phone: v.phone, description: v.description,
     }),
-  })
-  // 2. 給顧客的「已收到」信（含申請編號；不含顧客輸入的文字）
-  await sendWarrantyMail({
+  }), sendWarrantyMail({   // 含申請編號；不含顧客輸入的文字
     kind: 'claim_received', to: v.email, claimId: row.id, registrationId: reg?.id,
     mail: id ? buildClaimReceivedEmail({ ...id, claimNo: row.claim_no }) : null,
-  })
+  })])
   return { ok: true, claimNo: row.claim_no }
 }
 

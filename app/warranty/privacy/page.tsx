@@ -1,3 +1,4 @@
+// v0.4.0 | 2026-12-03 | 用途改為確認購買與查詢登錄（不再顯示期限與狀態）；儲存地點加新加坡（客人資料移至 ERP 資料庫）。需負責人或法務確認
 // v0.3.0 | 2026-12-01 | 第三輪：不再收集收到產品日；tick → check。需業務送公司確認
 // v0.2.0 | 2026-12-01 | 第二輪調整：購買日期 → 收到產品日；移除登錄編號；加入用 Email＋訂單編號查詢保固。需業務送公司確認
 // v0.1.0 | 2026-11-25 | 全球保固頁隱私政策：沿用業務 privacy.html v0.3.0（負責人已確認），依新版補上
@@ -13,7 +14,7 @@ export default function Page() {
       <Link href="/warranty" className="back">← Warranty &amp; Support</Link>
       <article className="wg policy">
         <h1>Privacy Policy</h1>
-        <p className="lead">Warranty registration and support requests · Last updated: 1 December 2026</p>
+        <p className="lead">Warranty registration and support requests · Last updated: 3 December 2026</p>
 
         <p>This policy explains how Lemeng Limited Company (&quot;we&quot;, &quot;us&quot;) handles the personal information you give us when you register a product for warranty or send us a support request on these pages.</p>
 
@@ -28,7 +29,7 @@ export default function Page() {
             <tr><td>Name, email address</td><td>To identify your registration or request and contact you about warranty or after-sales support.</td></tr>
             <tr><td>Country / region</td><td>To apply the correct warranty terms and arrange service.</td></tr>
             <tr><td>Product, serial number (optional)</td><td>To know which product is covered.</td></tr>
-            <tr><td>Where you bought it, order number</td><td>To confirm the purchase and work out the warranty period.</td></tr>
+            <tr><td>Where you bought it, order number</td><td>To confirm the purchase and provide warranty service.</td></tr>
             <tr><td>Description of the problem, phone number (optional)</td><td>To understand and handle your support request.</td></tr>
           </tbody>
         </table>
@@ -37,7 +38,7 @@ export default function Page() {
         <h2>3. How we use it</h2>
         <ul>
           <li>To record your warranty registration.</li>
-          <li>To let you check your own warranty status with your email address and order number.</li>
+          <li>To let you look up your own registration with your email address and order number.</li>
           <li>To receive and answer your support request.</li>
           <li>To verify your purchase and provide warranty and after-sales service.</li>
           <li>To contact you about your registration or a service request.</li>
@@ -55,7 +56,7 @@ export default function Page() {
         </ul>
 
         <h2>6. Where your information is stored</h2>
-        <p>Your information may be stored and processed outside your country, including in Taiwan and the United States. Where required, we use appropriate safeguards for these transfers.</p>
+        <p>Your information may be stored and processed outside your country, including in Taiwan, Singapore and the United States. Where required, we use appropriate safeguards for these transfers.</p>
 
         <h2>7. How long we keep it</h2>
         <p>We keep your registration and support requests for the warranty period of your product plus 1 year, then delete or anonymise them, unless the law requires us to keep them longer.</p>

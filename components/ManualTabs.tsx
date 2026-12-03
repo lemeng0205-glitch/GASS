@@ -1,3 +1,4 @@
+// v0.6.0 | 2026-12-03 | 海外頁卡片版面（業務確認）：語言放上排（文字標示、不可點）；Manual／FAQ 放下排做成圓角按鈕、無箭頭；多語言時每個語言一顆 Manual 按鈕。台灣頁不變
 // v0.5.0 | 2026-12-01 | 有設定 FAQ 網址的產品，在「Manual →」旁加「FAQ →」（開新分頁；只接受 https）
 // v0.4.0 | 2026-11-20 | 卡片主圖：優先用專員上傳的圖片（p.image）
 // v0.3.0 | 2026-11-19 | 每張說明書卡片都顯示語言標籤（多語言可點選、單一語言為純標示）
@@ -10,7 +11,9 @@ export interface ManualAlt { label: string; url: string }
 export interface ManualItem { slug: string; name: string; url: string; noImage?: boolean; image?: string; alts?: ManualAlt[]; faq?: string }
 export interface ManualGroup { key: string; label: string; items: ManualItem[] }
 
-export default function ManualTabs({ groups, openLabel }: { groups: ManualGroup[]; openLabel: string }) {
+const CHIP = 'rounded-full border border-[var(--rule)] px-2.5 py-0.5 text-[11px] tracking-wider text-[var(--soft)] transition-colors hover:border-[var(--accent)] hover:text-[var(--ink)]'
+
+export default function ManualTabs({ groups, openLabel, buttons = false }: { groups: ManualGroup[]; openLabel: string; /** 海外頁版面 */ buttons?: boolean }) {
   const shown = groups.filter(g => g.items.length > 0)
   const [active, setActive] = useState(shown[0]?.key)
   const current = shown.find(g => g.key === active) ?? shown[0]
@@ -53,17 +56,27 @@ export default function ManualTabs({ groups, openLabel }: { groups: ManualGroup[
               )}
               <div className="flex flex-1 flex-col p-4">
                 <p className="text-[14px] font-medium leading-snug">{p.name}</p>
-                {!p.faq && <span className="mt-auto pt-3 text-[12px] tracking-wider text-[var(--accent)]">{openLabel} →</span>}
+                {buttons
+                  ? !!p.alts?.length && <span className="mt-auto pt-3 text-[12px] tracking-wider text-[var(--accent)]">{p.alts.map(a => a.label).join(' · ')}</span>
+                  : !p.faq && <span className="mt-auto pt-3 text-[12px] tracking-wider text-[var(--accent)]">{openLabel} →</span>}
               </div>
             </a>
-            {p.faq?.startsWith('https://') && (
+            {buttons && (
+              <div className="flex flex-wrap gap-1.5 px-4 pb-4">
+                {p.alts && p.alts.length > 1
+                  ? p.alts.map(a => <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer" className={CHIP}>{openLabel} · {a.label}</a>)
+                  : <a href={p.url} target="_blank" rel="noopener noreferrer" className={CHIP}>{openLabel}</a>}
+                {p.faq?.startsWith('https://') && <a href={p.faq} target="_blank" rel="noopener noreferrer" className={CHIP}>FAQ</a>}
+              </div>
+            )}
+            {!buttons && p.faq?.startsWith('https://') && (
               // 有 FAQ 時兩個按鈕並排（窄螢幕自動換行），不擠壓產品名稱
               <div className="-mt-1 flex flex-wrap gap-x-4 gap-y-1 px-4 pb-3 text-[12px] tracking-wider">
                 <a href={p.url} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">{openLabel} →</a>
                 <a href={p.faq} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline">FAQ →</a>
               </div>
             )}
-            {p.alts && p.alts.length > 0 && (
+            {!buttons && p.alts && p.alts.length > 0 && (
               <div className="flex flex-wrap gap-1.5 px-4 pb-4">
                 {p.alts.length > 1 ? p.alts.map(a => (
                   <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer"

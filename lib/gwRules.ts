@@ -1,3 +1,4 @@
+// v0.1.1 | 2026-12-03 | 格式錯誤訊息冠詞修正（a Newegg）
 // v0.1.0 | 2026-12-01 | 全球保固表單的欄位規則：前端（GlobalForms）與伺服器（globalWarranty）共用同一份，避免前端放行、後端退回
 // 依《第二輪調整說明》第 12、13 節：訂單編號依購買通路檢查格式、寬容整理輸入、儲存標準格式；日期一律用 YYYY-MM-DD 字串（UTC）計算。
 // 不可加 'server-only'（瀏覽器也要用）。
@@ -57,7 +58,7 @@ export function orderNoError(raw: string, channel: string): 'required' | 'format
 export function orderFormatMessage(channel: string): string {
   const rule = RULES[channel]
   return rule
-    ? `This doesn't look like an ${rule.label} order number. It should look like ${rule.example}.`
+    ? `This doesn't look like ${/^[aeio]/i.test(rule.label) ? 'an' : 'a'} ${rule.label} order number. It should look like ${rule.example}.`
     : 'Please enter your order number.'
 }
 

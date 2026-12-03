@@ -1,4 +1,5 @@
 'use client'
+// v0.7.0 | 2026-12-03 | 業務複查調整：諮詢維修的產品不依國家過濾；換通路不立刻跳訂單編號錯誤；送出與帶入時訂單編號整理成標準格式；查詢結果產品名稱不重複
 // v0.6.0 | 2026-12-01 | 第三輪調整：登錄不收日期，改顯示固定說明（365 天自收到產品起算）；完成畫面與查詢結果不顯示到期日／狀態，查詢改顯示登錄日期
 // v0.5.0 | 2026-12-01 | 產品選單依所選國家列出、順序跟該國網站排序（byCountry）；嵌入國家頁時國家先帶好（defaultCountry）
 // v0.4.0 | 2026-12-01 | 第二輪調整：
@@ -116,10 +117,11 @@ export default function GlobalForm({ mode, products, byCountry, defaultCountry, 
   })
   // 產品選單：所選國家的清單；帶入的產品不在清單裡時也保留（從查詢結果帶入時）
   const productList = useMemo(() => {
-    const list = (values.country && byCountry?.[values.country]?.length ? byCountry[values.country] : products)
+    // 只有「保固登錄」依國家列產品；諮詢維修一律列全部（不能因為國家清單擋住客人聯繫客服）
+    const list = (mode === 'register' && values.country && byCountry?.[values.country]?.length ? byCountry[values.country] : products)
     const cur = values.product && !list.some(p => p.name === values.product) ? products.find(p => p.name === values.product) : undefined
     return cur ? [...list, cur] : list
-  }, [values.country, values.product, byCountry, products])
+  }, [mode, values.country, values.product, byCountry, products])
   const fields = useMemo(() => FIELDS[mode].map(f => (f.name === 'product'
     ? { ...f, options: productList.map(p => ({ value: p.name, label: p.name, group: p.category })) } : f)), [mode, productList])
   const [consent, setConsent] = useState(false)
@@ -141,6 +143,7 @@ export default function GlobalForm({ mode, products, byCountry, defaultCountry, 
       if (!raw) return
       sessionStorage.removeItem(PREFILL_KEY)
       const p = JSON.parse(raw) as Record<string, unknown>
+      if (typeof p.orderNo === 'string' && typeof p.channel === 'string' && p.channel) p.orderNo = normalizeOrderNo(p.orderNo, p.channel)
       setValues(v => ({ ...v, ...Object.fromEntries(Object.entries(p).filter(([k, x]) => k in v && typeof x === 'string' && x)) as Record<string, string> }))
     } catch { /* 讀不到就不帶入 */ }
   }, [mode])
@@ -165,7 +168,8 @@ export default function GlobalForm({ mode, products, byCountry, defaultCountry, 
     // 已經標紅的欄位：改對就立刻消失；換通路時重新檢查訂單編號
     for (const f of fields) {
       if (f.name === name && bad.has(name)) setOne(name, errorOf(f, next, mode))
-      if (name === 'channel' && f.name === 'orderNo' && next.orderNo.trim()) setOne('orderNo', errorOf(f, next, mode))
+      // 換通路：保留客人已填的編號；只更新「已經顯示中」的錯誤，不在這時候新增錯誤（離開欄位或送出時才檢查）
+      if (name === 'channel' && f.name === 'orderNo' && bad.has('orderNo')) setOne('orderNo', errorOf(f, next, mode))
     }
   }
   const blur = (f: Field) => {
@@ -199,11 +203,14 @@ export default function GlobalForm({ mode, products, byCountry, defaultCountry, 
     if (conf.consent && !consent) wrong.set('consent', 'Please check the box to continue.')
     if (wrong.size) { markErrors(wrong); return }
     setBad(new Map()); setTried(false)
+    // 送出前把訂單編號整理成標準格式（完成畫面顯示的跟存的一樣）
+    const payload = mode !== 'lookup' && values.orderNo ? { ...values, orderNo: normalizeOrderNo(values.orderNo, values.channel ?? '') } : values
+    if (payload !== values) setValues(payload)
     setSending(true)
     try {
       const res = await fetch(conf.api, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...values, consent: conf.consent ? true : undefined, website: hp.current?.value ?? '' }),
+        body: JSON.stringify({ ...payload, consent: conf.consent ? true : undefined, website: hp.current?.value ?? '' }),
       })
       const out = await res.json().catch(() => null) as
         { ok?: boolean; errors?: FieldError[]; claimNo?: string; items?: LookupItem[] } | null
@@ -403,12 +410,11 @@ export default function GlobalForm({ mode, products, byCountry, defaultCountry, 
                 <h3>{x.product}</h3>
               </div>
               <dl>
-                <div><dt>Product</dt><dd>{x.product}</dd></div>
                 <div><dt>Registered on</dt><dd>{fmtDate(x.registeredOn)}</dd></div>
               </dl>
               <p className="note">{WARRANTY_NOTE}</p>
               <p className="links">Need help with this product?{' '}
-                <Go to="claim" className="textlink" prefill={{ email: values.email, orderNo: values.orderNo, product: x.product, channel: x.channel }}>Contact support →</Go>
+                <Go to="claim" className="textlink" prefill={{ email: values.email, orderNo: normalizeOrderNo(values.orderNo, x.channel), product: x.product, channel: x.channel }}>Contact support →</Go>
               </p>
             </article>
           ))}
