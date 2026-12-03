@@ -1,3 +1,4 @@
+// v0.5.0 | 2026-12-03 | 聯絡信箱改為 service-us@lemeng.com.tw（業務指定；政策內容另送公司確認）
 // v0.4.0 | 2026-12-03 | 用途改為確認購買與查詢登錄（不再顯示期限與狀態）；儲存地點加新加坡（客人資料移至 ERP 資料庫）。需負責人或法務確認
 // v0.3.0 | 2026-12-01 | 第三輪：不再收集收到產品日；tick → check。需業務送公司確認
 // v0.2.0 | 2026-12-01 | 第二輪調整：購買日期 → 收到產品日；移除登錄編號；加入用 Email＋訂單編號查詢保固。需業務送公司確認
@@ -6,7 +7,7 @@
 import Link from 'next/link'
 
 export const metadata = { title: 'Privacy Policy' }
-const MAIL = 'service@lemeng.com.tw'
+const MAIL = 'service-us@lemeng.com.tw'
 
 export default function Page() {
   return (

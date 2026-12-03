@@ -1,4 +1,5 @@
 // ================================================
+// v0.10.0 | 2026-12-03 | 鍵盤英文名稱統一用「Keyboard」（原 Keyboard Case）；中文名稱不變
 // v0.9.0 | 2026-12-01 | 海外頁快速連結第三格 FAQ → Get support（諮詢維修）；頁首說明改為 support
 // v0.8.0 | 2026-11-26 | 海外「保固登錄」正式改連本站新版全球保固頁 /warranty（寄信實測通過）
 // v0.7.0 | 2026-11-25 | 海外「保固登錄」改回舊 WordPress 頁（/warranty 舊版靜態頁作廢，等新版上線）
@@ -151,8 +152,8 @@ export const PRODUCTS: PortalProduct[] = [
   { slug: 'pencil',            name: 'eiP Pencil',                       line: 'stylus',   markets: ['tw'] },
   { slug: 'mpp-stylus-pro',    name: 'eiP MPP Stylus Pro',               line: 'stylus',   markets: ['tw'] },
   { slug: 's2',                name: 'eiP S2',                           line: 'stylus',   markets: ['tw'] },
-  { slug: 'hyperkeys',         name: 'HyperKeys 智定義鍵盤',              nameEn: 'eiP HyperKeys Keyboard Case', line: 'keyboard', markets: ['tw', 'us'] },
-  { slug: 'magnetix-2',        name: 'Magnetix 2 鍵盤保護殼',             nameEn: 'eiP Magnetix Keyboard Case (iPad)', line: 'keyboard', markets: ['tw', 'us'] },
+  { slug: 'hyperkeys',         name: 'HyperKeys 智定義鍵盤',              nameEn: 'eiP HyperKeys Keyboard', line: 'keyboard', markets: ['tw', 'us'] },
+  { slug: 'magnetix-2',        name: 'Magnetix 2 鍵盤保護殼',             nameEn: 'eiP Magnetix Keyboard (iPad)', line: 'keyboard', markets: ['tw', 'us'] },
   { slug: 'magnetix-quick',    name: 'Magnetix 鍵盤保護殼（快捷版）',      line: 'keyboard', markets: ['tw'] },
   { slug: 'maglite-2',         name: 'Maglite 2 鍵盤保護殼',              line: 'keyboard', markets: ['tw'] },
   { slug: 'maglite-2-hp',      name: 'Maglite 2 劫盜地圖 哈利波特聯名款',  line: 'keyboard', markets: ['tw'] },
@@ -162,5 +163,5 @@ export const PRODUCTS: PortalProduct[] = [
   { slug: 'usi2-ultra',        name: 'eiP USI 2.0 Ultra',                line: 'stylus',   markets: ['us'] },
   { slug: 'penoval-usi2',      name: 'Penoval USI 2.0',                  line: 'stylus',   markets: ['us'] },
   { slug: 'penoval-usi2-lite', name: 'Penoval USI 2.0 Lite',             line: 'stylus',   markets: ['us'] },
-  { slug: 'magnetix-pixel',    name: 'eiP Magnetix Keyboard Case (Pixel Tablet)', line: 'keyboard', markets: ['us'] },
+  { slug: 'magnetix-pixel',    name: 'eiP Magnetix Keyboard (Pixel Tablet)', line: 'keyboard', markets: ['us'] },
 ]
