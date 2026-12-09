@@ -3,7 +3,7 @@
 // v0.2.0 | 2026-12-01 | 第二輪調整：三個分頁（Register warranty／Check warranty／Get support）；目前分頁由頁面控制（快速連結「Get support」直接開諮詢維修）
 // v0.1.0 | 2026-11-26 | 全球保固（保固登錄／諮詢維修）嵌入各國服務頁：點「Warranty registration」卡片直接在頁面下方顯示表單，不換頁
 // 表單與送出流程跟獨立頁 /warranty 共用（GlobalForms）。表單只有英文。
-import '@/app/warranty/warranty.css'
+import '@/app/(site)/warranty/warranty.css'
 import { useState } from 'react'
 import GlobalForm, { type Mode } from './GlobalForms'
 
