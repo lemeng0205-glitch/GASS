@@ -44,6 +44,11 @@ const nextConfig = {
         ],
       },
       {
+        // 產品圖、logo（檔名不含版本碼，所以不設 immutable）：瀏覽器快取 1 天，之後 7 天內先用舊的、背景更新
+        source: '/portal/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }],
+      },
+      {
         // 放在一般規則之後：同名標頭以後者為準，只覆蓋這一頁的 CSP
         source: '/tw/warranty',
         headers: [{ key: 'Content-Security-Policy', value: twWarrantyCsp }],
