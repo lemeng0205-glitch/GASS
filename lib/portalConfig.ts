@@ -1,4 +1,5 @@
 // ================================================
+// v0.12.0 | 2026-12-11 | 新增好學生獎勵活動表單網址（/tw/reward 嵌入）
 // v0.11.0 | 2026-12-03 | 台灣「保固登錄」改連本站 /tw/warranty（嵌入原 Google 表單），不再連 WordPress
 // v0.10.0 | 2026-12-03 | 鍵盤英文名稱統一用「Keyboard」（原 Keyboard Case）；中文名稱不變
 // v0.9.0 | 2026-12-01 | 海外頁快速連結第三格 FAQ → Get support（諮詢維修）；頁首說明改為 support
@@ -106,6 +107,7 @@ export interface QuickLink { key: string; label: L10n; desc: L10n; href: string 
 
 export const WARRANTY_TW = '/tw/warranty'   // 本站頁面（嵌入 Google 表單）；舊 WordPress 頁 https://eipstore.online/2025%e4%bf%9d%e5%9b%ba%e9%a0%81/
 export const TW_WARRANTY_FORM = 'https://script.google.com/macros/s/AKfycbym4rYYcBxEaw1hmzMJewuNwqdizh6S2sTDDnORqbScsJTUlBqA4GQbYBw96Hyrlhty/exec?page=register'
+export const TW_REWARD_FORM = 'https://script.google.com/macros/s/AKfycbzdRKhT-EfdFKTZ3xWJHUggBj_xu14s4_-IzbTznuHUZf2E4yDZiSJWrl1RdUQaTNo/exec'   // 舊 WordPress「好學生獎勵活動-活動頁面」
 export const WARRANTY_GLOBAL = '/warranty'   // 新版全球保固頁（本站）；舊頁 https://eipstore.online/warranty_registration_global
 
 export const TW_LINKS: QuickLink[] = [
